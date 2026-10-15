@@ -110,7 +110,11 @@ class ProfileSearchOutputSLZ(serializers.Serializer):
     leaders = ProfileSearchResultLeaderSerializer(many=True, required=False, help_text="上级列表", source="leader")
 
     # extras = serializers.JSONField(required=False, help_text="扩展字段")
+    logo = serializers.SerializerMethodField(required=False)
     extras = serializers.SerializerMethodField(required=False, read_only=True)
+
+    def get_logo(self, obj: "Profile") -> str:
+        return obj.logo or settings.DEFAULT_LOGO_DATA
 
     def get_extras(self, obj: "Profile") -> Dict:
         """尝试从 context 中获取默认字段值"""
