@@ -72,7 +72,7 @@ export default {
 
     // 组织树搜索
     getSearchResult(context, params, config = {}) {
-      return http.get(`api/v1/web/search/?keyword=${params.searchKey}&page_size=${params.searchLength}`);
+      return http.get(`api/v1/web/search/?keyword=${params.searchKey}&max_items=${params.searchLength}`);
     },
 
     // 用户列表，分页查询接口

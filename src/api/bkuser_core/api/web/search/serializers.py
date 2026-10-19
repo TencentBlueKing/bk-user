@@ -26,11 +26,9 @@ if TYPE_CHECKING:
 
 class SearchInputSLZ(serializers.Serializer):
     keyword = serializers.CharField()
-    max_items = serializers.IntegerField(required=False)
-
-    # page = serializers.IntegerField(required=False, default=1)
-    # page_size = serializers.IntegerField(required=False, default=10)
-    # no_page = serializers.BooleanField(default=False)
+    max_items = serializers.IntegerField(required=False, min_value=0)
+    # 兼容旧页面；同时传入时以 max_items 为准。
+    page_size = serializers.IntegerField(required=False, min_value=0)
 
 
 class SearchResultProfileLeaderSerializer(serializers.Serializer):
