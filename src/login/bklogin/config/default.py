@@ -240,6 +240,8 @@ BK_COOKIE_NAME = "bk_token"
 LANGUAGE_COOKIE_DOMAIN = BK_COOKIE_DOMAIN
 # cookie 有效期，默认为1天
 BK_COOKIE_AGE = env.int("BK_LOGIN_LOGIN_COOKIE_AGE", 60 * 60 * 24)
+# 关闭浏览器时清除登录 Cookie，默认关闭；服务端票据仍按原有有效期校验
+BK_LOGIN_COOKIE_EXPIRE_AT_BROWSER_CLOSE = env.bool("BK_LOGIN_COOKIE_EXPIRE_AT_BROWSER_CLOSE", default=False)
 # bk_token 校验有效期校验时间允许误差，防止多台机器时间不同步,默认1分钟
 BK_TOKEN_OFFSET_ERROR_TIME = env.int("BK_LOGIN_LOGIN_TOKEN_OFFSET_ERROR_TIME", 60)
 # 无操作 失效期，默认2个小时. 长时间误操作, 登录态已过期
