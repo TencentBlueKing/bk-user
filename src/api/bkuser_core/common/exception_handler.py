@@ -58,6 +58,9 @@ def custom_exception_handler(exc, context):
             detail["request_id"] = req.headers.get("X-Request-Id")
             if hasattr(req, "bk_app_code"):
                 detail["bk_app_code"] = req.bk_app_code
+            creation_context = getattr(context.get("view"), "department_creation_context", None)
+            if creation_context is not None:
+                detail["department_creation"] = creation_context
         except Exception:  # pylint: disable=broad-except
             # do nothing if get extra details fail
             pass
@@ -149,7 +152,12 @@ def get_raw_exception_response(exc, context, detail):
         data = {"code": "PERMISSION_DENIED", "detail": exc.extra_info}
         return Response(data, status=exc.status_code, headers={})
     elif isinstance(exc, ProgrammingError):
-        logger.exception("occur some programming errors")
+        if "department_creation" in detail:
+            logger.exception(
+                "创建或恢复组织时发生数据库编程错误，创建信息=%s", detail["department_creation"]
+            )
+        else:
+            logger.exception("occur some programming errors")
         data = {"code": "PROGRAMMING_ERROR", "detail": UNKNOWN_ERROR_HINT}
         return Response(data, status=HTTP_400_BAD_REQUEST, headers={})
 
