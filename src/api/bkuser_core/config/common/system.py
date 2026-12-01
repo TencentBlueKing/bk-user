@@ -92,7 +92,7 @@ MAX_PAGE_SIZE = env.int("MAX_PAGE_SIZE", default=10000)
 
 # 是否允许两个 v2 用户列表接口在深分页时采用“先查 ID、再查完整用户”的两段查询。
 # 关闭时仍保留用户去重和 no_page 限额，只回退为普通 OFFSET 分页。
-ENABLE_DEFERRED_PAGINATION = env.bool("ENABLE_DEFERRED_PAGINATION", default=False)
+ENABLE_DEFERRED_PAGINATION = env.bool("ENABLE_DEFERRED_PAGINATION", default=True)
 # 两段查询的最小实际 OFFSET：以常用每页 50、100、500 条的小分页为对象，默认以 20000 作为启用候选值。
 # 设置过低会让大 page_size 的浅分页额外增加一次 SQL；设置过高会让更多深分页继续直接读取完整用户字段。
 # 该值并非所有企业数据分布、筛选条件与 page_size 下的通用最优值，上线前应结合实际请求复测。

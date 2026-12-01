@@ -64,6 +64,10 @@ class GeneralLog(Log):
 
     status = models.CharField("状态", max_length=16, choices=OperationStatus.get_choices())
 
+    class Meta:
+        ordering = ["-create_time"]
+        indexes = [models.Index(fields=["create_time"], name="audit_generallog_ct_idx")]
+
 
 class ApiRequest(Log):
     """API 请求日志"""
