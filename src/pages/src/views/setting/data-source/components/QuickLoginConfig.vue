@@ -2,58 +2,64 @@
   <!-- page：成功页，勾选区在表单外；dialog：弹窗，勾选区是表单里的「登录方式」项 -->
   <div class="quick-login-config" :class="{ 'is-page': layout === 'page' }">
     <template v-if="layout === 'page'">
-      <QuickLoginChecks
-        v-if="detailsLoaded"
-        v-model="checked"
-        :is-local="props.isLocal"
-        :local-enable-password="localEnablePassword"
-        :wecom-exists="wecomExists"
-      />
-      <bk-form
-        v-if="wecomChecked"
-        ref="formRef"
-        class="login-match-form"
-        form-type="vertical"
-        :model="formData">
-        <DataSourceMatchCard
-          :data-source-id="props.dataSourceId"
-          :data-source-name="dataSourceName"
-          :field-compare-rules="formData.data_source_match_rules[0].field_compare_rules"
-          :field-options="fieldOptions"
-          @remove="removeWecom"
-          @add="addItem"
-          @delete="deleteItem"
-          @change="handleChange"
-        >
-          <template #label>
-            <bk-form-item class="!mb-[8px] match-label-item" :label="$t('登录认证匹配')" required />
-          </template>
-        </DataSourceMatchCard>
+      <bk-form ref="formRef" form-type="vertical" :model="formData">
+        <bk-form-item class="match-label-item" :label="$t('登录方式')">
+          <QuickLoginChecks
+            v-if="detailsLoaded"
+            v-model="checked"
+            :plugins="idpPlugins"
+            :is-local="props.isLocal"
+            :local-enable-password="localEnablePassword"
+            :exists-map="pluginExists"
+          />
+        </bk-form-item>
+        <template v-if="matchPlugins.length">
+          <bk-form-item class="!mt-[16px] !mb-[12px] match-label-item" :label="$t('登录认证匹配')" required />
+          <DataSourceMatchCard
+            v-for="(plugin, index) in matchPlugins"
+            :key="plugin.id"
+            :data-source-id="props.dataSourceId"
+            :data-source-name="plugin.name"
+            :rule-index="index"
+            :field-compare-rules="formData.data_source_match_rules[index].field_compare_rules"
+            :field-options="fieldOptions"
+            show-header
+            @remove="removeMatch(plugin.id)"
+            @add="(i) => addItem(index, i)"
+            @delete="(i) => deleteItem(index, i)"
+            @change="handleChange"
+          />
+        </template>
       </bk-form>
     </template>
     <template v-else>
       <bk-form ref="formRef" form-type="vertical" :model="formData">
-        <bk-form-item :label="$t('登录方式')" required>
+        <bk-form-item :label="$t('登录方式')">
           <QuickLoginChecks
             v-if="detailsLoaded"
             v-model="checked"
+            :plugins="idpPlugins"
             :is-local="props.isLocal"
             :local-enable-password="localEnablePassword"
-            :wecom-exists="wecomExists"
+            :exists-map="pluginExists"
           />
         </bk-form-item>
-        <template v-if="wecomChecked">
+        <template v-if="matchPlugins.length">
           <!-- 登录认证匹配标签与卡片保持平级：bkui 的 required 星号是后代选择器，嵌套会渗透给卡片内的字段标签 -->
           <bk-form-item class="!mt-[16px] !mb-[12px]" :label="$t('登录认证匹配')" required />
           <div class="login-match-list">
             <DataSourceMatchCard
+              v-for="(plugin, index) in matchPlugins"
+              :key="plugin.id"
               :data-source-id="props.dataSourceId"
-              :data-source-name="dataSourceName"
-              :field-compare-rules="formData.data_source_match_rules[0].field_compare_rules"
+              :data-source-name="plugin.name"
+              :rule-index="index"
+              :field-compare-rules="formData.data_source_match_rules[index].field_compare_rules"
               :field-options="fieldOptions"
-              @remove="removeWecom"
-              @add="addItem"
-              @delete="deleteItem"
+              show-header
+              @remove="removeMatch(plugin.id)"
+              @add="(i) => addItem(index, i)"
+              @delete="(i) => deleteItem(index, i)"
               @change="handleChange"
             />
           </div>
@@ -94,7 +100,6 @@ interface IProps {
   dataSourceId: number;
   /** 仅本地数据源可勾选账密登录 */
   isLocal: boolean;
-  /** 弹窗由父级传入；成功页取数据源详情里的名称 */
   dataSourceName?: string;
   /** 成功页只加不减，不启用移除 */
   enableRemove?: boolean;
@@ -117,85 +122,90 @@ const emit = defineEmits<{
 
 const formRef = ref();
 const detailsLoaded = ref(false);
-const loadedName = ref('');
-const dataSourceName = computed(() => props.dataSourceName || loadedName.value);
 
 // 接口数据不对外暴露
 const idpPlugins = ref<{ id: string; name: string }[]>([]);
-const wecomDetail = ref<IIdpDetail | null>(null);
-const localIdpDetail = ref<IIdpDetail | null>(null);
+/** 已创建认证源详情，按插件 id 索引；保存时原样透传 plugin_config（后端回填脱敏凭证） */
+const idpDetails = ref<Record<string, IIdpDetail>>({});
 /** 本地数据源是否开启密码功能，未开启时账密登录勾选禁用 */
 const localEnablePassword = ref(false);
 
 const { fieldOptions, loadFields } = useIdpFields();
 
-const localChecked = ref(false);
-const wecomChecked = ref(false);
-/** 勾选态经 v-model 与 QuickLoginChecks 双向绑定，回写时记录为需要随保存落库的编辑意图；程序内重置仍直接改上面的 ref */
-const checked = computed({
-  get: () => ({ local: localChecked.value, wecom: wecomChecked.value }),
-  set: (value) => {
+const checkedState = ref<Record<string, boolean>>({});
+const isChecked = (pluginId: string) => !!checkedState.value[pluginId];
+/** 标签下拉与 QuickLoginChecks 双向绑定；移除的登录方式同步清掉匹配规则副本，未保存也不缓存 */
+const checked = computed<string[], string[]>({
+  get: () => idpPlugins.value.filter(plugin => isChecked(plugin.id)).map(plugin => plugin.id),
+  set: (ids) => {
     window.changeInput = true;
-    localChecked.value = value.local;
-    wecomChecked.value = value.wecom;
+    const selected = new Set(ids);
+    idpPlugins.value.forEach((plugin) => {
+      checkedState.value[plugin.id] = selected.has(plugin.id);
+      if (!selected.has(plugin.id)) {
+        delete ruleStore.value[plugin.id];
+      }
+    });
+    syncFormData();
   },
 });
-/** 企微登录的匹配规则副本，勾选期间保留编辑内容 */
-const ruleStore = ref<IMatchRule | null>(null);
+/** 需配置登录认证匹配的插件：账密规则后端写死，不展示卡片 */
+const matchPlugins = computed(() => idpPlugins.value.filter(plugin => plugin.id !== 'local' && isChecked(plugin.id)));
+/** 各插件认证源是否已创建，未创建时勾选禁用 */
+const pluginExists = computed(() => Object.fromEntries(
+  idpPlugins.value.map(plugin => [plugin.id, !!idpDetails.value[plugin.id]]),
+) as Record<string, boolean>);
+/** 每个插件的匹配规则副本，勾选期间保留编辑内容 */
+const ruleStore = ref<Record<string, IMatchRule>>({});
 const formData = ref({ data_source_match_rules: [] as IMatchRule[] });
 
-/** 企微认证源是否已创建 */
-const wecomExists = computed(() => !!wecomDetail.value);
+/** 当前数据源是否已在某个认证源生效范围内 */
+const isConfigured = (pluginId: string) => !!idpDetails.value[pluginId]?.data_source_match_rules
+  ?.some(rule => rule.data_source_id === props.dataSourceId);
 
-/** 当前数据源是否已在企微认证源生效范围内 */
-const wecomConfigured = computed(() => !!wecomDetail.value?.data_source_match_rules
-  .some(rule => rule.data_source_id === props.dataSourceId));
-/** 当前数据源是否已在账密登录生效范围内 */
-const localConfigured = computed(() => !!localIdpDetail.value?.data_source_match_rules
-  .some(rule => rule.data_source_id === props.dataSourceId));
-
-/** 同步匹配表单规则数组：勾选时始终只有一条企微规则 */
+/** 同步匹配表单规则数组：每个勾选的非账密插件对应一条规则，顺序与 matchPlugins 一致 */
 const syncFormData = () => {
-  if (!wecomChecked.value) {
-    formData.value.data_source_match_rules = [];
-    return;
-  }
-  if (!ruleStore.value) {
-    const existing = wecomDetail.value?.data_source_match_rules
-      ?.find(rule => rule.data_source_id === props.dataSourceId);
-    // 已在生效范围的复制详情规则为副本，卡片编辑只落在副本上，取消/关闭天然不污染缓存
-    ruleStore.value = existing
-      ? JSON.parse(JSON.stringify(existing))
-      : {
-        data_source_id: props.dataSourceId,
-        field_compare_rules: [{ target_field: '', source_field: '' }],
-      };
-  }
-  formData.value.data_source_match_rules = [ruleStore.value];
+  formData.value.data_source_match_rules = matchPlugins.value.map((plugin) => {
+    if (!ruleStore.value[plugin.id]) {
+      const existing = idpDetails.value[plugin.id]?.data_source_match_rules
+        ?.find(rule => rule.data_source_id === props.dataSourceId);
+      // 已在生效范围的复制详情规则为副本，卡片编辑只落在副本上，取消/关闭天然不污染缓存
+      ruleStore.value[plugin.id] = existing
+        ? JSON.parse(JSON.stringify(existing))
+        : {
+          data_source_id: props.dataSourceId,
+          field_compare_rules: [{ target_field: '', source_field: '' }],
+        };
+    }
+    return ruleStore.value[plugin.id];
+  });
 };
 
 const dataSourceList = ref([]);
 const { handleChange, handleAddItem, handleDeleteItem } = useCustomPlugin(formData, dataSourceList);
 
-// 卡片关闭等同于取消勾选企微登录
-function removeWecom() {
+// 卡片关闭等同于移除该登录方式，同时丢掉未保存的匹配规则副本
+function removeMatch(pluginId: string) {
   window.changeInput = true;
-  wecomChecked.value = false;
+  checkedState.value[pluginId] = false;
+  delete ruleStore.value[pluginId];
+  syncFormData();
 }
 
-function addItem(itemIndex: number) {
-  handleAddItem(formData.value.data_source_match_rules[0].field_compare_rules, itemIndex);
+function addItem(ruleIndex: number, itemIndex: number) {
+  handleAddItem(formData.value.data_source_match_rules[ruleIndex].field_compare_rules, itemIndex);
 }
 
-function deleteItem(itemIndex: number) {
-  handleDeleteItem(0, formData.value.data_source_match_rules[0].field_compare_rules, itemIndex);
+function deleteItem(ruleIndex: number, itemIndex: number) {
+  handleDeleteItem(ruleIndex, formData.value.data_source_match_rules[ruleIndex].field_compare_rules, itemIndex);
 }
 
 /** 按当前生效范围重建勾选态：展示态与保存态同源 */
 const resetCheckedState = () => {
-  localChecked.value = localConfigured.value;
-  ruleStore.value = null;
-  wecomChecked.value = wecomConfigured.value;
+  checkedState.value = Object.fromEntries(
+    idpPlugins.value.map(plugin => [plugin.id, isConfigured(plugin.id)]),
+  ) as Record<string, boolean>;
+  ruleStore.value = {};
   // 勾选值未变时 watch 不触发，这里显式重建，避免重开面板沿用上次编辑副本
   syncFormData();
 };
@@ -212,18 +222,15 @@ const loadConfig = async ({ needDataSourceDetail = true } = {}) => {
   const pluginConfig = dsDetailRes?.data?.plugin_config as LocalDataSourcePluginConfig | undefined;
   localEnablePassword.value = !!pluginConfig?.enable_password;
 
-  // 只取账密与企微两个认证源的详情：保存时原样透传脱敏凭证（后端回填），并判断当前数据源是否已在其生效范围
+  // 取全部已创建认证源的详情：保存时原样透传脱敏凭证（后端回填），并判断当前数据源是否已在其生效范围
+  idpDetails.value = {};
   await Promise.all((idpsRes.data || []).map(async (item) => {
-    if (item.plugin.id !== 'local' && item.plugin.id !== 'wecom') return;
     const detailRes = await getIdpsDetails(item.id);
-    if (item.plugin.id === 'local') {
-      localIdpDetail.value = detailRes.data;
-    } else {
-      wecomDetail.value = detailRes.data;
+    if (detailRes?.data) {
+      idpDetails.value[item.plugin.id] = detailRes.data;
     }
   }));
   resetCheckedState();
-  return { dataSourceName: dsDetailRes?.data?.name || '' };
 };
 
 const putIdpRules = async (detail: IIdpDetail, rules: IMatchRule[]) => {
@@ -242,23 +249,22 @@ const syncLocalDetail = async () => {
   const localItem = (listRes.data || []).find(item => item.plugin.id === 'local');
   if (localItem) {
     const detailRes = await getIdpsDetails(localItem.id);
-    localIdpDetail.value = detailRes.data;
+    idpDetails.value.local = detailRes.data;
   }
 };
 
-/** 追加当前数据源到企微认证源生效范围并同步本地详情；详情缺失返回 false */
-const appendWecomBinding = async (fieldCompareRules: IMatchRule['field_compare_rules']) => {
-  if (!wecomDetail.value) return false;
+/** 追加当前数据源到指定认证源生效范围 */
+const appendBinding = async (detail: IIdpDetail, fieldCompareRules: IMatchRule['field_compare_rules']) => {
   const rule = { data_source_id: props.dataSourceId, field_compare_rules: fieldCompareRules };
-  await putIdpRules(wecomDetail.value, [...wecomDetail.value.data_source_match_rules, rule]);
-  wecomDetail.value.data_source_match_rules.push(rule);
+  const rules = [...(detail.data_source_match_rules ?? []), rule];
+  await putIdpRules(detail, rules);
+  detail.data_source_match_rules = rules;
   return true;
 };
 
-/** 以卡片副本覆盖当前数据源在企微认证源中的匹配规则；内容未变化时跳过请求 */
-const writeBackWecomBinding = async (fieldCompareRules: IMatchRule['field_compare_rules']) => {
-  if (!wecomDetail.value) return false;
-  const target = wecomDetail.value.data_source_match_rules
+/** 以卡片副本覆盖当前数据源在指定认证源中的匹配规则；内容未变化时跳过请求 */
+const writeBackBinding = async (detail: IIdpDetail, fieldCompareRules: IMatchRule['field_compare_rules']) => {
+  const target = (detail.data_source_match_rules ?? [])
     .find(rule => rule.data_source_id === props.dataSourceId);
   // target 缺失说明详情已与后端不一致（正常链路不可达），此时不写不报，避免空跑误报保存成功
   if (!target) return false;
@@ -269,17 +275,16 @@ const writeBackWecomBinding = async (fieldCompareRules: IMatchRule['field_compar
     data_source_id: props.dataSourceId,
     field_compare_rules: fieldCompareRules,
   });
-  await putIdpRules(wecomDetail.value, wecomDetail.value.data_source_match_rules);
+  await putIdpRules(detail, detail.data_source_match_rules);
   return true;
 };
 
-/** 把当前数据源移出企微认证源生效范围并同步本地详情，重开弹窗与后续保存不再携带已删关联 */
-const removeWecomBinding = async () => {
-  if (!wecomDetail.value) return false;
-  const rest = wecomDetail.value.data_source_match_rules
+/** 把当前数据源移出指定认证源生效范围，重开弹窗与后续保存不再携带已删关联 */
+const removeBinding = async (detail: IIdpDetail) => {
+  const rest = (detail.data_source_match_rules ?? [])
     .filter(rule => rule.data_source_id !== props.dataSourceId);
-  await putIdpRules(wecomDetail.value, rest);
-  wecomDetail.value.data_source_match_rules = rest;
+  await putIdpRules(detail, rest);
+  detail.data_source_match_rules = rest;
   return true;
 };
 
@@ -291,12 +296,13 @@ const appendLocalBinding = async () => {
     field_compare_rules: [{ source_field: 'id', target_field: 'id' }],
   };
   // 本地详情缺失时先回查兜底，避免把已存在的认证源误判为未配置而重复创建
-  if (!localIdpDetail.value) {
+  if (!idpDetails.value.local) {
     await syncLocalDetail();
   }
-  if (localIdpDetail.value) {
-    await putIdpRules(localIdpDetail.value, [...localIdpDetail.value.data_source_match_rules, rule]);
-    localIdpDetail.value.data_source_match_rules.push(rule);
+  if (idpDetails.value.local) {
+    const rules = [...(idpDetails.value.local.data_source_match_rules ?? []), rule];
+    await putIdpRules(idpDetails.value.local, rules);
+    idpDetails.value.local.data_source_match_rules = rules;
   } else {
     await postIdps({
       name: idpPlugins.value.find(plugin => plugin.id === 'local')?.name || 'local',
@@ -314,11 +320,12 @@ const appendLocalBinding = async () => {
 
 /** 把当前数据源移出账密登录生效范围并同步本地详情 */
 const removeLocalBinding = async () => {
-  if (!localIdpDetail.value) return false;
-  const rest = localIdpDetail.value.data_source_match_rules
+  const detail = idpDetails.value.local;
+  if (!detail) return false;
+  const rest = (detail.data_source_match_rules ?? [])
     .filter(rule => rule.data_source_id !== props.dataSourceId);
-  await putIdpRules(localIdpDetail.value, rest);
-  localIdpDetail.value.data_source_match_rules = rest;
+  await putIdpRules(detail, rest);
+  detail.data_source_match_rules = rest;
   return true;
 };
 
@@ -326,32 +333,35 @@ const removeLocalBinding = async () => {
  * 计算勾选态与生效范围的差异并落库，返回是否有实际保存。
  * 快照在进入时取：追加/写回/移除互斥，每个认证源只发一个最终请求
  */
-const commitChanges = async (validate?: () => unknown) => {
-  const wecomConfiguredBefore = wecomConfigured.value;
-  const localConfiguredBefore = localConfigured.value;
+const commitChanges = async () => {
+  const configuredBefore = Object.fromEntries(
+    idpPlugins.value.map(plugin => [plugin.id, isConfigured(plugin.id)]),
+  ) as Record<string, boolean>;
 
-  // 详情加载失败时不在保存范围，避免访问缺失详情抛错
-  if (wecomChecked.value && wecomDetail.value && ruleStore.value && validate) {
-    await validate();
-  }
   let savedAny = false;
-  if (wecomChecked.value && wecomDetail.value && ruleStore.value) {
-    const { field_compare_rules: fieldCompareRules } = ruleStore.value;
-    savedAny = wecomConfiguredBefore
-      ? await writeBackWecomBinding(fieldCompareRules)
-      : await appendWecomBinding(fieldCompareRules);
+  for (const plugin of matchPlugins.value) {
+    const detail = idpDetails.value[plugin.id];
+    const rule = ruleStore.value[plugin.id];
+    if (!detail || !rule) continue;
+    const { field_compare_rules: fieldCompareRules } = rule;
+    savedAny = configuredBefore[plugin.id]
+      ? (await writeBackBinding(detail, fieldCompareRules)) || savedAny
+      : (await appendBinding(detail, fieldCompareRules)) || savedAny;
   }
   // 移除：此前已配置但被取消勾选；成功页只加不减，enableRemove=false 时整体跳过
   if (props.enableRemove) {
-    if (wecomConfiguredBefore && !wecomChecked.value) {
-      savedAny = (await removeWecomBinding()) || savedAny;
+    for (const plugin of idpPlugins.value) {
+      if (plugin.id === 'local') continue;
+      if (configuredBefore[plugin.id] && !isChecked(plugin.id) && idpDetails.value[plugin.id]) {
+        savedAny = (await removeBinding(idpDetails.value[plugin.id])) || savedAny;
+      }
     }
-    if (!localChecked.value && localConfiguredBefore) {
+    if (configuredBefore.local && !isChecked('local')) {
       savedAny = (await removeLocalBinding()) || savedAny;
     }
   }
   // 账密：勾选且此前未配置 → 加入生效范围
-  if (props.isLocal && localChecked.value && !localConfiguredBefore) {
+  if (props.isLocal && isChecked('local') && !configuredBefore.local) {
     savedAny = (await appendLocalBinding()) || savedAny;
   }
   return savedAny;
@@ -359,7 +369,8 @@ const commitChanges = async (validate?: () => unknown) => {
 
 /** 保存勾选态与生效范围的差异并结束编辑态，有实际保存时提示成功 */
 const save = async () => {
-  const savedAny = await commitChanges(() => formRef.value?.validate());
+  await formRef.value?.validate();
+  const savedAny = await commitChanges();
   window.changeInput = false;
   if (savedAny) {
     Message({ theme: 'success', message: t('保存成功') });
@@ -370,11 +381,10 @@ const save = async () => {
 const runLoad = async () => {
   emit('loading');
   try {
-    const res = await loadConfig({
-      // 成功页需要数据源名称；弹窗场景非本地数据源不需要账密开关
+    await loadConfig({
+      // 成功页需要数据源密码开关；弹窗场景非本地数据源不需要账密开关
       needDataSourceDetail: props.layout === 'page' || props.isLocal,
     });
-    loadedName.value = res.dataSourceName;
     detailsLoaded.value = true;
   } catch (error) {
     console.error(error);
@@ -383,7 +393,7 @@ const runLoad = async () => {
   }
 };
 
-watch(wecomChecked, syncFormData, { immediate: true });
+watch(matchPlugins, syncFormData, { immediate: true });
 
 // 弹窗内容随 isShow 渲染，visible 可能在挂载时已为 true，故用 immediate 兜住两种渲染时序
 watch(() => props.visible, (val) => {
@@ -411,10 +421,6 @@ defineExpose({ save });
   &.is-page {
     .login-match-form {
       margin-top: 16px;
-    }
-
-    .login-options {
-      justify-content: center;
     }
   }
 

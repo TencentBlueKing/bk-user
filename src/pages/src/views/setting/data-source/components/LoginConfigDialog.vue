@@ -13,7 +13,7 @@
         <span class="login-config-subtitle">{{ dataSourceName }}</span>
       </div>
     </template>
-    <div class="login-config-body" :class="{ 'is-loading': isLoading }" v-bkloading="{ isLoading }">
+    <div class="login-config-body" :class="{ 'is-loading': isLoading }" v-bkloading="{ loading: isLoading }">
       <QuickLoginConfig
         ref="loginConfigRef"
         :data-source-id="props.dataSourceId"
