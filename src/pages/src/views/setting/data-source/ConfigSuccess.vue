@@ -1,5 +1,5 @@
 <template>
-  <div class="success-wrapper" v-bkloading="{ isLoading }">
+  <div class="success-wrapper" v-bkloading="{ loading: isLoading }">
     <div class="content">
       <i class="user-icon icon-duihao-2" />
       <p class="title">{{ title }}</p>
@@ -21,6 +21,15 @@
           @click="handleOperate('dataSource', true)"
         >
           {{ $t('保存并同步') }}
+        </bk-button>
+        <bk-button
+          v-if="isLocal && isCreate"
+          class="mr-[8px]"
+          theme="primary"
+          :disabled="operating"
+          @click="handleSaveOnly"
+        >
+          {{ $t('保存') }}
         </bk-button>
         <bk-button
           class="mr-[8px]"
@@ -45,6 +54,7 @@ import { onMounted, ref } from 'vue';
 import QuickLoginConfig from './components/QuickLoginConfig.vue';
 
 import { postOperationsSync } from '@/http/dataSourceFiles';
+import { t } from '@/language/index';
 import router from '@/router';
 
 interface IProps {
@@ -87,6 +97,22 @@ const saveBeforeLeave = async () => {
   }
   await handleSave();
   return !window.changeInput;
+};
+
+// 本地数据源的「保存」：只落库快捷认证源配置，不同步也不离开
+const handleSaveOnly = async () => {
+  if (operating.value) return;
+  operating.value = true;
+  try {
+    const savedAny = await loginConfigRef.value?.save();
+    if (!savedAny) {
+      Message({ theme: 'warning', message: t('没有需要保存的更改') });
+    }
+  } catch (error) {
+    console.error(error);
+  } finally {
+    operating.value = false;
+  }
 };
 
 // 三个操作按钮共用：仅「保存并同步」先落库快捷认证源配置再触发同步；另两个按钮等同于取消，不保存直接离开

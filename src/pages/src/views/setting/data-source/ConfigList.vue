@@ -84,7 +84,7 @@
           <template #name-suffix>
             <bk-tag
               v-for="tag in dataSourceLoginTags[source.id]"
-              :key="tag.text"
+              :key="`${source.id}-${tag.pluginId}`"
               class="ml-[8px] login-tag"
               :theme="tag.theme"
             >
@@ -383,25 +383,39 @@ const changeLog = () => {
   updateConfig.isShow = true;
 };
 
-/** 登录方式标签配置：目前仅支持账密/企微两种，theme 对应 bk-tag */
-const LOGIN_TAG_CONFIG: Record<string, { text: string; theme: 'success' | 'info' }> = {
-  local: { text: t('账密登录'), theme: 'success' },
-  wecom: { text: t('企微登录'), theme: 'info' },
+/** 登录方式标签文案：账密/企微沿用既有译法，其余插件取认证源插件名 */
+const LOGIN_TAG_TEXT: Record<string, string> = {
+  local: t('账密登录'),
+  wecom: t('企微登录'),
 };
+const getLoginTag = (plugin: { id: string; name: string }): { text: string; theme: 'success' | 'info' } => ({
+  text: LOGIN_TAG_TEXT[plugin.id] || plugin.name,
+  theme: plugin.id === 'local' ? 'success' : 'info',
+});
 
 /** 各数据源被哪些登录方式的认证源覆盖（key 为数据源 id） */
-const dataSourceLoginTags = ref<Record<number, { text: string; theme: 'success' | 'info' }[]>>({});
+interface LoginTag {
+  pluginId: string;
+  text: string;
+  theme: 'success' | 'info';
+}
+const dataSourceLoginTags = ref<Record<number, LoginTag[]>>({});
 
 // 认证源列表接口不返回生效范围，需逐个取详情后反查数据源 id（认证源数量少，可接受）
 const loadDataSourceLoginTags = async () => {
   const idpsRes = await getIdps('');
-  const targets = (idpsRes.data || []).filter(item => LOGIN_TAG_CONFIG[item.plugin.id] && item.status === 'enabled');
+  const targets = idpsRes.data || [];
   const details = await Promise.all(targets.map(item => getIdpsDetails(item.id)));
-  const tagMap: Record<number, { text: string; theme: 'success' | 'info' }[]> = {};
+  const tagMap: Record<number, LoginTag[]> = {};
   details.forEach((detail) => {
-    const config = LOGIN_TAG_CONFIG[detail.data.plugin.id];
-    detail.data.data_source_match_rules.forEach((rule) => {
-      (tagMap[rule.data_source_id] ||= []).push({ text: config.text, theme: config.theme });
+    const config = getLoginTag(detail.data.plugin);
+    (detail.data.data_source_match_rules ?? []).forEach((rule) => {
+      if (!tagMap[rule.data_source_id]) tagMap[rule.data_source_id] = [];
+      const tags = tagMap[rule.data_source_id];
+      // 同一数据源下同一登录方式只展示一个标签：同一认证源可能有多条匹配规则
+      if (!tags.some(tag => tag.pluginId === detail.data.plugin.id)) {
+        tags.push({ pluginId: detail.data.plugin.id, ...config });
+      }
     });
   });
   dataSourceLoginTags.value = tagMap;
