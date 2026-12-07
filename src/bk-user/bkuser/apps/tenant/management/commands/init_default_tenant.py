@@ -51,12 +51,6 @@ class Command(BaseCommand):
         # 获取内置虚拟用户 username
         bk_admin_username = settings.BK_ADMIN_USERNAME
 
-        # 内置虚拟用户，非多租户需要兼容 2.x 版本内置的 admin 用户
-        virtual_users = [VirtualUserInfo(username=bk_admin_username)]
-        if not settings.ENABLE_MULTI_TENANT_MODE:
-            # Note: 仅在非多租户模式下，才需要兼容 2.x 版本的 admin 用户且指定 tenant_user_id
-            virtual_users.append(VirtualUserInfo(username="admin", tenant_user_id="admin"))
-
         self.stdout.write(
             f"start initialize first tenant[{tenant_id}] & data source with admin user [{admin_username}]..."
         )
@@ -66,7 +60,7 @@ class Command(BaseCommand):
             tenant_info=TenantInfo(tenant_id=tenant_id, tenant_name=tenant_name, is_default=True),
             builtin_manager=BuiltinManagerInfo(username=admin_username, password=admin_password),
             builtin_ds_config=BuiltinManagementDataSourceConfig(send_password_notification=False),
-            virtual_users=virtual_users,
+            virtual_users=[VirtualUserInfo(username=bk_admin_username)],
         )
 
         self.stdout.write(f"Initialized first tenant [{tenant_id}] with admin user [{admin_username}] successfully")
