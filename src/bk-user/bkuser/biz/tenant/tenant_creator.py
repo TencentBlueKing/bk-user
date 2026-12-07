@@ -88,9 +88,6 @@ class VirtualUserInfo(BaseModel):
 
     username: str = "bk_admin"
 
-    # [非多租户] 兼容 2.x 版本 对于 admin 的内置用户特殊处理，支持指定 tenant_user_id
-    tenant_user_id: str = ""
-
 
 class TenantCreator:
     @staticmethod
@@ -236,17 +233,13 @@ class TenantCreator:
                 defaults={"full_name": vuser.username, "code": vuser.username},
             )
 
-            # 若未指定 tenant_user_id，则自动生成
-            tenant_user_id = (
-                TenantUserIDGenerator(tenant.id, data_source).gen(data_source_user)
-                if not vuser.tenant_user_id
-                else vuser.tenant_user_id
-            )
-
             TenantUser.objects.get_or_create(
                 tenant_id=tenant.id,
                 data_source_user=data_source_user,
-                defaults={"data_source": data_source, "id": tenant_user_id},
+                defaults={
+                    "data_source": data_source,
+                    "id": TenantUserIDGenerator(tenant.id, data_source).gen(data_source_user),
+                },
             )
 
     @staticmethod
