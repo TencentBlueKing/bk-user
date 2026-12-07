@@ -19,6 +19,7 @@ import logging
 from typing import Dict, Tuple
 
 from bkuser.apps.data_source.models import DataSource, DataSourceDepartment, DataSourceUser
+from bkuser.apps.data_source.transform import UsernameTransformer
 from bkuser.apps.tenant.constants import TenantUserIdRuleEnum
 from bkuser.apps.tenant.models import TenantDepartmentIDRecord, TenantUserIDGenerateConfig, TenantUserIDRecord
 from bkuser.utils.nanoid import generate_nanoid
@@ -50,6 +51,7 @@ class TenantUserIDGenerator:
         self.cfg = TenantUserIDGenerateConfig.objects.filter(
             target_tenant_id=target_tenant_id, data_source=data_source
         ).first()
+        self._username_transformer: UsernameTransformer | None = None
 
         self.prepare_batch = prepare_batch
         # 租户用户 ID 映射表：{(tenant_id, data_source_id, code): tenant_user_id}
@@ -68,10 +70,19 @@ class TenantUserIDGenerator:
         if self.cfg.rule == TenantUserIdRuleEnum.USERNAME_WITH_DOMAIN:
             return f"{user.username}@{self.cfg.domain}"
 
+        if self.cfg.rule == TenantUserIdRuleEnum.RAW_USERNAME_WITH_DOMAIN:
+            return f"{self._get_username_transformer().to_raw(user.username)}@{self.cfg.domain}"
+
         if self.cfg.rule == TenantUserIdRuleEnum.USERNAME:
             return user.username
 
         return self._reuse_or_generate_id(user, self.cfg.rule)
+
+    def _get_username_transformer(self) -> UsernameTransformer:
+        # 批量生成时避免每个用户都查询一次用户名前后缀配置
+        if self._username_transformer is None:
+            self._username_transformer = UsernameTransformer.load(self.data_source.id)
+        return self._username_transformer
 
     def _reuse_or_generate_id(
         self, user: DataSourceUser, rule: TenantUserIdRuleEnum = TenantUserIdRuleEnum.NANOID

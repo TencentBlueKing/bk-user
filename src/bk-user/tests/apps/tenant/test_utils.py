@@ -16,7 +16,8 @@
 # to the current version of the project delivered to anyone in the future.
 
 import pytest
-from bkuser.apps.data_source.models import DataSourceDepartment, DataSourceUser
+from bkuser.apps.data_source.constants import DataSourceUsernameGenerateRule
+from bkuser.apps.data_source.models import DataSourceDepartment, DataSourceUser, DataSourceUsernameGenerateConfig
 from bkuser.apps.tenant.constants import TenantUserIdRuleEnum
 from bkuser.apps.tenant.models import TenantDepartmentIDRecord, TenantUserIDGenerateConfig, TenantUserIDRecord
 from bkuser.apps.tenant.utils import TenantDeptIDGenerator, TenantUserIDGenerator
@@ -58,6 +59,33 @@ class TestTenantUserIdGenerator:
             data_source=full_local_data_source,
             target_tenant=random_tenant,
             rule=TenantUserIdRuleEnum.USERNAME_WITH_DOMAIN,
+            domain="bk.example.com",
+        )
+        user_id = TenantUserIDGenerator(random_tenant.id, full_local_data_source).gen(zhangsan)
+        assert user_id == "zhangsan@bk.example.com"
+
+    @pytest.mark.parametrize(
+        ("suffix", "stored_username"),
+        [
+            # 数据源配置了用户名后缀时，使用去除后缀的原始用户名
+            ("_bk.example", "zhangsan_bk.example"),
+            # 没有配置前后缀时，与 username@domain 规则一致
+            ("", "zhangsan"),
+        ],
+    )
+    def test_gen_by_raw_username_and_domain(
+        self, random_tenant, full_local_data_source, zhangsan, suffix, stored_username
+    ):
+        if suffix:
+            DataSourceUsernameGenerateConfig.objects.create(
+                data_source=full_local_data_source, rule=DataSourceUsernameGenerateRule.ADD_AFFIX, suffix=suffix
+            )
+        zhangsan.username = stored_username
+        zhangsan.save(update_fields=["username"])
+        TenantUserIDGenerateConfig.objects.create(
+            data_source=full_local_data_source,
+            target_tenant=random_tenant,
+            rule=TenantUserIdRuleEnum.RAW_USERNAME_WITH_DOMAIN,
             domain="bk.example.com",
         )
         user_id = TenantUserIDGenerator(random_tenant.id, full_local_data_source).gen(zhangsan)

@@ -16,15 +16,55 @@
 # to the current version of the project delivered to anyone in the future.
 import operator
 from functools import reduce
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from django.db.models import Q
 
 from bkuser.apps.data_source.models import DataSourceUser
+from bkuser.apps.data_source.transform import UsernameTransformer
 from bkuser.apps.idp.data_models import DataSourceMatchRule
 from bkuser.apps.idp.models import Idp, IdpDataSourceRelation
-from bkuser.apps.tenant.constants import UserFieldDataType
-from bkuser.apps.tenant.models import TenantUserCustomField, UserBuiltinField
+from bkuser.apps.tenant.constants import TenantUserIdRuleEnum, UserFieldDataType
+from bkuser.apps.tenant.models import TenantUserCustomField, TenantUserIDGenerateConfig, UserBuiltinField
+
+
+class LocalLoginNameResolver:
+    """本地账密登录名解析
+
+    除了数据源用户名（存储用户名）外，兼容 2.x 迁移的用户使用 `原始用户名@登录域` 登录：
+    登录域即租户用户 ID 生成规则中的 domain，原始用户名需按该数据源的用户名前后缀转换为存储用户名。
+    数据源用户名不允许包含 @，因此两种登录名不会混淆。
+    """
+
+    # 兼容 2.x 迁移数据的租户用户 ID 生成规则（bk_username 为 `用户名@登录域`）
+    legacy_id_rules = [TenantUserIdRuleEnum.USERNAME_WITH_DOMAIN, TenantUserIdRuleEnum.RAW_USERNAME_WITH_DOMAIN]
+
+    @staticmethod
+    def split_legacy_login_name(login_name: str) -> Tuple[str, str] | None:
+        """拆分 `原始用户名@登录域`，不是该格式则返回 None"""
+        raw_username, sep, domain = login_name.rpartition("@")
+        if not (sep and raw_username and domain):
+            return None
+        return raw_username, domain
+
+    @classmethod
+    def build_identity_info_query(cls, data_source_ids: List[int], login_name: str) -> Q:
+        """构建本地数据源账密信息（LocalDataSourceIdentityInfo）的查询条件"""
+        query = Q(data_source_id__in=data_source_ids, username=login_name)
+
+        legacy_login_name = cls.split_legacy_login_name(login_name)
+        if legacy_login_name is None:
+            return query
+
+        raw_username, domain = legacy_login_name
+        cfg = TenantUserIDGenerateConfig.objects.filter(
+            data_source_id__in=data_source_ids, rule__in=cls.legacy_id_rules, domain=domain
+        ).first()
+        if cfg is None:
+            return query
+
+        stored_username = UsernameTransformer.load(cfg.data_source_id).to_stored(raw_username)
+        return query | Q(data_source_id=cfg.data_source_id, username=stored_username)
 
 
 class AuthenticationMatcher:

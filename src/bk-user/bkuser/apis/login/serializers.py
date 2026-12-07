@@ -26,6 +26,7 @@ from bkuser.apps.data_source.constants import DATA_SOURCE_USERNAME_REGEX
 from bkuser.apps.idp.constants import IdpStatus
 from bkuser.apps.idp.models import Idp
 from bkuser.apps.tenant.models import Tenant, TenantUser
+from bkuser.biz.idp import LocalLoginNameResolver
 from bkuser.biz.tenant import TenantUserDisplayNameHandler
 from bkuser.common.serializers import StringArrayField
 
@@ -59,7 +60,10 @@ class LocalUserCredentialAuthenticateInputSLZ(serializers.Serializer):
         # Q: 为什么不使用 biz.validators.py 封装的 validate_data_source_user_username
         # A: 这里是登录验证用户名密码，虽然用户名规则不符合，
         #    但由于安全原因 (避免攻击者知道规则)，只能告知用户名或密码错误
-        if not re.fullmatch(DATA_SOURCE_USERNAME_REGEX, value):
+        # 兼容 2.x 迁移用户的 `原始用户名@登录域`，仅校验其中的原始用户名
+        legacy_login_name = LocalLoginNameResolver.split_legacy_login_name(value)
+        username = legacy_login_name[0] if legacy_login_name else value
+        if not re.fullmatch(DATA_SOURCE_USERNAME_REGEX, username):
             raise ValidationError(_("用户名或密码错误"))
 
         return value
