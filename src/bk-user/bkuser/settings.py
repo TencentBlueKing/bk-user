@@ -88,6 +88,7 @@ INSTALLED_APPS = [
     "bkuser.apps.natural_user",
     "bkuser.apps.permission",
     "bkuser.apps.notification",
+    "bkuser.upgrade",
 ]
 
 MIDDLEWARE = [
@@ -144,6 +145,18 @@ DATABASES = {
         },
     },
 }
+
+# 2.x 版本数据库，仅在执行 2.x -> 3.x 升级迁移时配置（建议使用只读账号）
+BK_USER_V2_DB_ALIAS = "bkuser_v2"
+if env.str("BK_USER_V2_MYSQL_HOST", ""):
+    DATABASES[BK_USER_V2_DB_ALIAS] = {
+        "ENGINE": "django.db.backends.mysql",
+        "NAME": env.str("BK_USER_V2_MYSQL_NAME", "bk_user_api"),
+        "USER": env.str("BK_USER_V2_MYSQL_USER", "root"),
+        "PASSWORD": env.str("BK_USER_V2_MYSQL_PASSWORD", ""),
+        "HOST": env.str("BK_USER_V2_MYSQL_HOST"),
+        "PORT": env.int("BK_USER_V2_MYSQL_PORT", 3306),
+    }
 
 # Database tls
 MYSQL_TLS_ENABLED = env.bool("MYSQL_TLS_ENABLED", False)
