@@ -29,7 +29,8 @@
 
 - 成员范围由路径指定的部门、`recursive` 和 `wildcard_search` 决定。
   当前接口不提供用户列表接口的 `exact_lookups/fuzzy_lookups` 成员筛选方式。
-- 两段查询由服务端配置决定，默认关闭；开启后，实际
+- 两段查询由 API 服务端通过 `ENABLE_DEFERRED_PAGINATION` 控制，未配置时默认开启。
+  设置为 `False` 可关闭。开启时，实际
   `OFFSET=(page-1)×实际 page_size` 达到 `DEFERRED_PAGINATION_MIN_OFFSET`（默认 20000），
   且查询结构满足安全条件时，采用“先查本页 ID，再按实际 ID 查询资料”，保留原成员范围和排序。
   不满足条件时继续普通分页。两段不消除 COUNT、关系加载和响应组装成本。
