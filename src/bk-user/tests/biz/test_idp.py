@@ -15,9 +15,19 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 import pytest
+from bkuser.apps.data_source.constants import DataSourceUsernameGenerateRule
+from bkuser.apps.data_source.models import (
+    DataSource,
+    DataSourceUser,
+    DataSourceUsernameGenerateConfig,
+    LocalDataSourceIdentityInfo,
+)
 from bkuser.apps.idp.data_models import DataSourceMatchRule, FieldCompareRule
 from bkuser.apps.idp.models import Idp
-from bkuser.biz.idp import AuthenticationMatcher
+from bkuser.apps.tenant.constants import TenantUserIdRuleEnum
+from bkuser.apps.tenant.models import TenantUserIDGenerateConfig
+from bkuser.biz.idp import AuthenticationMatcher, LocalLoginNameResolver
+from bkuser.common.hashers import make_password
 from django.db.models import Q
 
 pytestmark = pytest.mark.django_db
@@ -138,3 +148,83 @@ class TestAuthenticationMatcher:
         queryset = self.matcher._convert_one_rule_to_queryset_filter(rule, source_data)
 
         assert queryset == excepted_queryset
+
+
+class TestLocalLoginNameResolver:
+    @pytest.mark.parametrize(
+        ("login_name", "expected"),
+        [
+            ("zhangsan@ldap.corp", ("zhangsan", "ldap.corp")),
+            ("zhangsan", None),
+            ("@ldap.corp", None),
+            ("zhangsan@", None),
+        ],
+    )
+    def test_split_legacy_login_name(self, login_name, expected):
+        assert LocalLoginNameResolver.split_legacy_login_name(login_name) == expected
+
+    @pytest.fixture
+    def legacy_data_source(self, random_tenant, bare_local_data_source) -> DataSource:
+        """2.x 迁移的数据源：bk_username 为 `原始用户名@ldap.corp`，用户名后缀为 `_ldap.corp`"""
+        DataSourceUsernameGenerateConfig.objects.create(
+            data_source=bare_local_data_source, rule=DataSourceUsernameGenerateRule.ADD_AFFIX, suffix="_ldap.corp"
+        )
+        TenantUserIDGenerateConfig.objects.create(
+            data_source=bare_local_data_source,
+            target_tenant=random_tenant,
+            rule=TenantUserIdRuleEnum.RAW_USERNAME_WITH_DOMAIN,
+            domain="ldap.corp",
+        )
+        _create_identity_info(bare_local_data_source, "zhangsan_ldap.corp")
+        return bare_local_data_source
+
+    @pytest.fixture
+    def plain_data_source(self, bare_local_data_source_b) -> DataSource:
+        _create_identity_info(bare_local_data_source_b, "zhangsan")
+        return bare_local_data_source_b
+
+    @pytest.mark.parametrize(
+        ("login_name", "expected"),
+        [
+            # 兼容 2.x 的 `原始用户名@登录域`
+            ("zhangsan@ldap.corp", ["zhangsan_ldap.corp"]),
+            # 存储用户名
+            ("zhangsan_ldap.corp", ["zhangsan_ldap.corp"]),
+            ("zhangsan", ["zhangsan"]),
+            # 登录域不存在
+            ("zhangsan@unknown.corp", []),
+        ],
+    )
+    def test_build_identity_info_query(self, legacy_data_source, plain_data_source, login_name, expected):
+        query = LocalLoginNameResolver.build_identity_info_query(
+            [legacy_data_source.id, plain_data_source.id], login_name
+        )
+
+        assert sorted(LocalDataSourceIdentityInfo.objects.filter(query).values_list("username", flat=True)) == expected
+
+    def test_domain_out_of_data_sources(self, legacy_data_source, plain_data_source):
+        """登录域对应的数据源不在认证源的生效范围内"""
+        query = LocalLoginNameResolver.build_identity_info_query([plain_data_source.id], "zhangsan@ldap.corp")
+
+        assert not LocalDataSourceIdentityInfo.objects.filter(query).exists()
+
+    def test_username_with_domain_rule(self, random_tenant, plain_data_source):
+        """`用户名@登录域` 规则（没有用户名前后缀）同样兼容"""
+        TenantUserIDGenerateConfig.objects.create(
+            data_source=plain_data_source,
+            target_tenant=random_tenant,
+            rule=TenantUserIdRuleEnum.USERNAME_WITH_DOMAIN,
+            domain="corp",
+        )
+        query = LocalLoginNameResolver.build_identity_info_query([plain_data_source.id], "zhangsan@corp")
+
+        assert list(LocalDataSourceIdentityInfo.objects.filter(query).values_list("username", flat=True)) == [
+            "zhangsan"
+        ]
+
+
+def _create_identity_info(data_source: DataSource, username: str) -> LocalDataSourceIdentityInfo:
+    user = DataSourceUser.objects.create(data_source=data_source, code=username, username=username, full_name=username)
+    return LocalDataSourceIdentityInfo.objects.create(
+        user=user, data_source=data_source, username=username, password=make_password("Passw0rd!2024")
+    )

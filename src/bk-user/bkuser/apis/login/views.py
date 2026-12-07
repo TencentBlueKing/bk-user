@@ -29,7 +29,7 @@ from bkuser.apps.idp.constants import IdpStatus
 from bkuser.apps.idp.models import Idp, IdpDataSourceRelation
 from bkuser.apps.tenant.constants import CollaborationStrategyStatus, TenantStatus
 from bkuser.apps.tenant.models import CollaborationStrategy, Tenant, TenantUser
-from bkuser.biz.idp import AuthenticationMatcher
+from bkuser.biz.idp import AuthenticationMatcher, LocalLoginNameResolver
 from bkuser.biz.idp_data_source import IdpDataSourceRelationHandler
 from bkuser.biz.tenant import TenantUserHandler
 from bkuser.common.error_codes import error_codes
@@ -115,7 +115,7 @@ class LocalUserCredentialAuthenticateApi(LoginApiAccessControlMixin, generics.Cr
 
         # 由于密码是 Hash 并加盐，无法直接查询 DB 匹配，只能一个个遍历匹配
         users = LocalDataSourceIdentityInfo.objects.filter(
-            data_source_id__in=data["data_source_ids"], username=data["username"]
+            LocalLoginNameResolver.build_identity_info_query(data["data_source_ids"], data["username"])
         )
         matched_users = [u for u in users if u.check_password(data["password"])]
 
