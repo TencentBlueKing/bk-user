@@ -173,7 +173,7 @@ root_package = "bkuser"
 name = "Layers contract"
 type = "layers"
 layers = [
-    "bkuser.apis | bkuser.auth | bkuser.monitoring",
+    "bkuser.apis | bkuser.auth | bkuser.monitoring | bkuser.upgrade",
     "bkuser.biz",
     "bkuser.apps",
     "bkuser.plugins",
