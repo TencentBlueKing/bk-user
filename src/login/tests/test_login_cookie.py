@@ -17,7 +17,7 @@ from bklogin.bkauth import actions
 @pytest.mark.parametrize("enabled", [False, True])
 @pytest.mark.parametrize("form_login", [False, True])
 def test_login_cookie_lifetime(settings, enabled, form_login):
-    settings.BK_LOGIN_COOKIE_EXPIRE_AT_BROWSER_CLOSE = enabled
+    settings.ENABLE_SESSION_TOKEN = enabled
     request = RequestFactory().get("/login/", HTTP_HOST="login.example.com")
     user = SimpleNamespace(username="alice", language="zh-hans")
     request.user = user
@@ -78,12 +78,12 @@ def test_environment_switch(monkeypatch, value, expected):
     }
     for key, env_value in env_values.items():
         monkeypatch.setenv(key, env_value)
-    key = "BK_LOGIN_COOKIE_EXPIRE_AT_BROWSER_CLOSE"
+    env_key = "BK_LOGIN_ENABLE_SESSION_TOKEN"
     if value is None:
-        monkeypatch.delenv(key, raising=False)
+        monkeypatch.delenv(env_key, raising=False)
     else:
-        monkeypatch.setenv(key, value)
+        monkeypatch.setenv(env_key, value)
     config_file = Path(__file__).parents[1] / "bklogin" / "config" / "default.py"
     with patch.object(environ.Env, "read_env"):
         config = runpy.run_path(str(config_file))
-    assert config[key] is expected
+    assert config["ENABLE_SESSION_TOKEN"] is expected

@@ -100,7 +100,7 @@ def login_success_response(request, user_or_form, redirect_to, app_id):
     response.set_cookie(
         BK_COOKIE_NAME,
         urllib.parse.quote_plus(bk_token),
-        expires=None if settings.BK_LOGIN_COOKIE_EXPIRE_AT_BROWSER_CLOSE else expire_time,
+        expires=None if settings.ENABLE_SESSION_TOKEN else expire_time,
         domain=settings.BK_COOKIE_DOMAIN,
         httponly=True,
         secure=secure,
