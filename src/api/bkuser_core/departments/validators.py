@@ -10,36 +10,28 @@ specific language governing permissions and limitations under the License.
 """
 import logging
 
-from django.conf import settings
-from django.utils.translation import gettext_lazy as _
-
 from bkuser_core.common.error_codes import error_codes
+from bkuser_core.departments.models import Department
 
 logger = logging.getLogger(__name__)
 
 
-def get_department_creation_context(request, data) -> dict:
-    """仅提取创建组织时定位问题所需的字段，避免记录完整请求内容。"""
-    parent = data.get("parent")
-    return {
-        "name": data["name"],
-        "parent_id": getattr(parent, "pk", parent),
-        "category_id": data.get("category_id"),
-        "operator": getattr(request, "operator", None) or request.META.get(settings.OPERATOR_HEADER),
-        "path": request.path,
-        "request_id": request.headers.get("X-Request-Id"),
-    }
-
-
-def validate_parent_department_enabled(parent, *, context: dict):
+def validate_parent_department_enabled(parent: Department, request, name: str, category_id: int, operator: str) -> None:
     """创建或恢复子组织前，要求直接父组织处于启用状态。"""
     if parent.enabled:
         return
 
+    context = {
+        "name": name,
+        "parent_id": parent.pk,
+        "category_id": category_id,
+        "operator": operator,
+        "path": request.path,
+        "request_id": request.headers.get("X-Request-Id"),
+    }
     logger.warning("创建或恢复子组织失败：父组织已禁用或删除，创建信息=%s", context)
-    parent_code = parent.code or _("未设置")
     raise error_codes.PARENT_DEPARTMENT_DISABLED.f(
         parent_name=parent.name,
         parent_id=parent.pk,
-        parent_code=parent_code,
+        parent_code=parent.code or None,
     )

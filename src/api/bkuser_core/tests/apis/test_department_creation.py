@@ -63,11 +63,8 @@ def department_api(request, settings):
         path = "/api/v2/departments/"
         view = DepartmentViewSet.as_view({"post": "create"}, **options)
 
-    def post(data, *, raw=True, query_string=""):
-        request_path = f"{path}?{query_string}" if query_string else path
-        api_request = APIRequestFactory().post(
-            request_path, data, format="json", HTTP_X_REQUEST_ID=REQUEST_ID
-        )
+    def post(data, *, raw=True):
+        api_request = APIRequestFactory().post(path, data, format="json", HTTP_X_REQUEST_ID=REQUEST_ID)
         api_request.META[settings.OPERATOR_HEADER] = OPERATOR
         if raw:
             api_request.META[settings.FORCE_RAW_RESPONSE_HEADER] = "1"
@@ -245,7 +242,7 @@ def test_missing_parent_keeps_original_error(department_api, parent, category):
     post_department_create.send.assert_not_called()
 
 
-@pytest.mark.parametrize(("parent_code", "display_code"), [("00806147", "00806147"), (None, "未设置"), ("", "未设置")])
+@pytest.mark.parametrize(("parent_code", "display_code"), [("00806147", "00806147"), (None, "None"), ("", "None")])
 def test_disabled_parent_logs_context_once_and_preserves_ee_error(department_api, parent, parent_code, display_code):
     parent.enabled = False
     parent.code = parent_code
@@ -268,6 +265,27 @@ def test_disabled_parent_logs_context_once_and_preserves_ee_error(department_api
     assert "must-not-be-logged" not in str(warning.call_args)
     exception.assert_not_called()
     post_department_create.send.assert_not_called()
+
+
+def test_disabled_parent_logs_resolved_default_category(department_api, parent, category):
+    ProfileCategory.objects.filter(default=True).update(default=False)
+    category.default = True
+    category.save(update_fields=["default"])
+    parent.enabled = False
+    parent.save(update_fields=["enabled"])
+    data = create_payload(parent)
+    if department_api.kind == "web":
+        data["category_id"] = 0
+    else:
+        del data["category_id"]
+
+    with patch("bkuser_core.departments.validators.logger.warning") as warning:
+        response = department_api.post(data)
+
+    assert response.status_code == 400
+    assert response.data["code"] == "PARENT_DEPARTMENT_DISABLED"
+    warning.assert_called_once()
+    assert warning.call_args.args[-1]["category_id"] == category.pk
 
 
 def test_permission_denial_precedes_parent_state_validation(
@@ -335,7 +353,8 @@ def test_unexpected_write_error_uses_existing_global_handler(
 
     exception.assert_called_once()
     detail = exception.call_args.args[-1]
-    assert detail["department_creation"] == creation_context(department_api, data)
+    assert detail["request_id"] == REQUEST_ID
+    assert "department_creation" not in detail
     assert "must-not-be-logged" not in str(exception.call_args)
     capture.assert_called_once_with(failure)
     assert department_snapshot(category) == before
@@ -343,9 +362,7 @@ def test_unexpected_write_error_uses_existing_global_handler(
 
 
 @pytest.mark.parametrize("raw", [False, True], ids=["ee", "raw"])
-def test_programming_error_keeps_response_and_logs_creation_context(
-    department_api, parent, category, monkeypatch, raw
-):
+def test_programming_error_keeps_generic_response_and_log(department_api, parent, category, monkeypatch, raw):
     before = department_snapshot(category)
     failure = ProgrammingError("模拟组织 SQL 执行失败")
     monkeypatch.setattr(Department.objects, "create", Mock(side_effect=failure))
@@ -355,12 +372,12 @@ def test_programming_error_keeps_response_and_logs_creation_context(
         patch("bkuser_core.common.exception_handler.logger.exception") as exception,
         patch("bkuser_core.common.exception_handler.capture_exception") as capture,
     ):
-        query_string = "token=query-token-must-not-be-logged" if raw else ""
-        response = department_api.post(data, raw=raw, query_string=query_string)
+        response = department_api.post(data, raw=raw)
 
     if raw:
         assert response.status_code == 400
         assert response.data == {"code": "PROGRAMMING_ERROR", "detail": UNKNOWN_ERROR_HINT}
+        exception.assert_called_once_with("occur some programming errors")
         capture.assert_not_called()
     else:
         assert response.status_code == 200
@@ -370,13 +387,8 @@ def test_programming_error_keeps_response_and_logs_creation_context(
             "code": -1,
             "message": UNKNOWN_ERROR_HINT,
         }
+        exception.assert_called_once()
+        assert "department_creation" not in exception.call_args.args[-1]
         capture.assert_called_once_with(failure)
-    exception.assert_called_once()
-    logged_context = exception.call_args.args[-1]
-    if raw:
-        assert logged_context == creation_context(department_api, data)
-        assert "query-token-must-not-be-logged" not in str(exception.call_args)
-    else:
-        assert logged_context["department_creation"] == creation_context(department_api, data)
     assert department_snapshot(category) == before
     post_department_create.send.assert_not_called()

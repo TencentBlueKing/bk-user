@@ -36,7 +36,7 @@ from bkuser_core.common.error_codes import error_codes
 from bkuser_core.departments.models import Department, DepartmentThroughModel
 from bkuser_core.departments.signals import post_department_create
 from bkuser_core.departments.v2 import serializers as local_serializers
-from bkuser_core.departments.validators import get_department_creation_context, validate_parent_department_enabled
+from bkuser_core.departments.validators import validate_parent_department_enabled
 from bkuser_core.profiles.models import Profile
 from bkuser_core.profiles.v2.serializers import ProfileMinimalSerializer, RapidProfileSerializer
 
@@ -180,7 +180,6 @@ class DepartmentViewSet(AdvancedModelViewSet, AdvancedListAPIView):
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         validated_data = serializer.validated_data
-        self.department_creation_context = get_department_creation_context(request, validated_data)
 
         if not validated_data.get("category_id", None):
             serializer.validated_data["category_id"] = ProfileCategory.objects.get_default().id
@@ -188,7 +187,6 @@ class DepartmentViewSet(AdvancedModelViewSet, AdvancedListAPIView):
             if not ProfileCategory.objects.check_writable(validated_data["category_id"]):
                 raise error_codes.CANNOT_MANUAL_WRITE_INTO
 
-        self.department_creation_context["category_id"] = validated_data["category_id"]
         category = ProfileCategory.objects.get(id=validated_data["category_id"])
         if not serializer.validated_data.get("parent"):
             self.check_object_permissions(request, obj=category)
@@ -204,7 +202,11 @@ class DepartmentViewSet(AdvancedModelViewSet, AdvancedListAPIView):
         else:
             self.check_object_permissions(request, obj=serializer.validated_data.get("parent"))
             validate_parent_department_enabled(
-                serializer.validated_data["parent"], context=self.department_creation_context
+                serializer.validated_data["parent"],
+                request=request,
+                name=validated_data["name"],
+                category_id=validated_data["category_id"],
+                operator=request.operator,
             )
             max_order = serializer.validated_data["parent"].get_max_order_in_children()
 

@@ -40,7 +40,7 @@ from bkuser_core.categories.models import ProfileCategory
 from bkuser_core.common.error_codes import error_codes
 from bkuser_core.departments.models import Department, DepartmentThroughModel
 from bkuser_core.departments.signals import post_department_create
-from bkuser_core.departments.validators import get_department_creation_context, validate_parent_department_enabled
+from bkuser_core.departments.validators import validate_parent_department_enabled
 from bkuser_core.profiles.constants import ProfileStatus
 from bkuser_core.profiles.models import Profile
 
@@ -50,7 +50,6 @@ class DepartmentListCreateApi(generics.ListCreateAPIView):
         slz = DepartmentCreateInputSLZ(data=request.data)
         slz.is_valid(raise_exception=True)
         data = slz.validated_data
-        self.department_creation_context = get_department_creation_context(request, data)
 
         category_id = data.get("category_id")
         if not category_id:
@@ -59,10 +58,8 @@ class DepartmentListCreateApi(generics.ListCreateAPIView):
             if not ProfileCategory.objects.check_writable(category_id):
                 raise error_codes.CANNOT_MANUAL_WRITE_INTO
 
-        self.department_creation_context["category_id"] = category_id
         # category = ProfileCategory.objects.get(id=category_id)
         operator = get_operator(request)
-        self.department_creation_context["operator"] = operator
         category = get_category(category_id)
 
         dept = {
@@ -76,7 +73,9 @@ class DepartmentListCreateApi(generics.ListCreateAPIView):
             if settings.ENABLE_IAM:
                 Permission().allow_category_action(operator, IAMAction.MANAGE_DEPARTMENT, department)
 
-            validate_parent_department_enabled(department, context=self.department_creation_context)
+            validate_parent_department_enabled(
+                department, request=request, name=data["name"], category_id=category_id, operator=operator
+            )
             dept.update({"parent": department, "order": department.get_max_order_in_children() + 1})
         else:
             if settings.ENABLE_IAM:
