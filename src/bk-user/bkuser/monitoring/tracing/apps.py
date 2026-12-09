@@ -15,7 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
-from celery.signals import worker_process_init
+from celery.signals import beat_init, worker_process_init
 from django.apps import AppConfig
 
 from .otel import setup_by_settings
@@ -26,7 +26,8 @@ class TracingConfig(AppConfig):
     name = "bkuser.monitoring.tracing"
 
     def ready(self):
-        setup_by_settings()
+        # OTel 按进程入口初始化（Web 在 wsgi.py，Celery 在下方信号回调），
+        # 避免在 prefork Master 进程提前创建导出线程和 gRPC channel
         init_sentry_sdk(
             django_integrated=True,
             redis_integrated=True,
@@ -36,6 +37,11 @@ class TracingConfig(AppConfig):
 
 @worker_process_init.connect(weak=False)
 def worker_process_init_otel_trace_setup(*args, **kwargs):
+    setup_by_settings()
+
+
+@beat_init.connect(weak=False)
+def beat_init_otel_trace_setup(*args, **kwargs):
     setup_by_settings()
 
 

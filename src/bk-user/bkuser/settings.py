@@ -187,7 +187,6 @@ LANGUAGES = DEFAULT_LANGUAGES + EXTRA_LANGUAGES
 LANGUAGE_COOKIE_NAME = "blueking_language"
 LOCALE_PATHS = [BASE_DIR / "locale"]
 USE_I18N = True
-USE_L10N = True
 USE_TZ = True
 TIME_ZONE = "Asia/Shanghai"
 

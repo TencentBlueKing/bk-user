@@ -16,7 +16,6 @@
 # to the current version of the project delivered to anyone in the future.
 from django.apps import AppConfig
 
-from .otel import setup_by_settings
 from .sentry import init_sentry_sdk
 
 
@@ -24,7 +23,6 @@ class TracingConfig(AppConfig):
     name = "bklogin.monitoring.tracing"
 
     def ready(self):
-        setup_by_settings()
         init_sentry_sdk(
             django_integrated=True,
             redis_integrated=False,

@@ -5,49 +5,48 @@ version = "0.1.0"
 readme = "README.md"
 dynamic = ["classifiers"]
 authors = [{ name = "TencentBlueKing", email = "contactus_bk@tencent.com" }]
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.14,<3.15"
 dependencies = [
-    "django==4.2.23",
-    "pymysql==1.1.1",
-    "requests==2.32.4",
-    "gunicorn==23.0.0",
-    "gevent==25.5.1",
-    "django-environ==0.12.0",
-    "whitenoise==6.9.0",
-    "werkzeug==3.1.3",
+    "django==5.2.20",
+    "pymysql==1.2.4",
+    "requests==2.34.2",
+    "gunicorn==27.0.1",
+    "gevent==26.9.0",
+    "django-environ==0.14.0",
+    "whitenoise==6.12.0",
+    "werkzeug==3.1.9",
     "python-json-logger==2.0.7",
-    "concurrent-log-handler==0.9.28",
-    "django-prometheus==2.4.1",
-    "pydantic==2.11.7",
+    "concurrent-log-handler==0.9.31",
+    "django-prometheus==2.5.0",
+    "pydantic==2.14.4",
     "blue-krill==3.1.1",
-    "django-cors-headers==4.7.0",
-    "sentry-sdk==2.33.0",
-    "opentelemetry-api==1.35.0",
-    "opentelemetry-sdk==1.35.0",
-    "opentelemetry-proto==1.35.0",
-    "opentelemetry-exporter-otlp==1.35.0",
-    "opentelemetry-instrumentation-django==0.56b0",
-    "opentelemetry-instrumentation-dbapi==0.56b0",
-    "opentelemetry-instrumentation-redis==0.56b0",
-    "opentelemetry-instrumentation-requests==0.56b0",
-    "opentelemetry-instrumentation-celery==0.56b0",
-    "opentelemetry-instrumentation-logging==0.56b0",
+    "django-cors-headers==4.9.0",
+    "sentry-sdk==2.77.0",
+    "opentelemetry-api==1.45.3",
+    "opentelemetry-sdk==1.45.3",
+    "opentelemetry-proto==1.45.3",
+    "opentelemetry-exporter-otlp==1.45.3",
+    "opentelemetry-instrumentation-django==0.66b3",
+    "opentelemetry-instrumentation-dbapi==0.66b3",
+    "opentelemetry-instrumentation-redis==0.66b3",
+    "opentelemetry-instrumentation-requests==0.66b3",
+    "opentelemetry-instrumentation-celery==0.66b3",
+    "opentelemetry-instrumentation-logging==0.66b3",
     "bk-notice-sdk==1.4.2",
     "pyjwt[crypto]==2.15.1",
     "apigw-manager[cryptography]==5.0.3",
     "bk-kms-sdk[gm]==1.0.0",
-    # Note: setuptools > 80.8.0 will issue pkg_resources warnings when executing Python-related commands.
-    "setuptools==80.8.0",
+    "setuptools==82.0.1",
 ]
 
 [dependency-groups]
 dev = [
-    "ruff>=0.7.1,<0.8.0",
-    "mypy>=1.10.1,<2.0.0",
+    "ruff>=0.15.0,<0.18.0",
+    "mypy>=1.15.0,<3.0.0",
     "types-requests>=2.31.0.2,<3.0.0",
-    "pytest>=8.3.3,<9.0.0",
-    "pytest-django>=4.9.0,<5.0.0",
-    "import-linter>=2.1,<3.0.0",
+    "pytest>=8.3.3,<10.0.0",
+    "pytest-django>=4.11.0,<5.0.0",
+    "import-linter>=2.10,<3.0.0",
     "types-pymysql>=1.1.0.20240524,<2.0.0"
 ]
 
@@ -122,6 +121,8 @@ ignore = [
     "SIM108",
     # Avoid too many arguments
     "PLR0913",
+    # Avoid too many positional arguments
+    "PLR0917",
     # Avoid too many return statements
     "PLR0911",
     # raise-without-from-inside-except
@@ -140,3 +141,15 @@ relative-imports-order = "closest-to-furthest"
 
 [tool.importlinter]
 root_package = "bklogin"
+
+# 分层
+[[tool.importlinter.contracts]]
+name = "Layers contract"
+type = "layers"
+layers = [
+    "bklogin.open_apis | bklogin.monitoring",
+    "bklogin.authentication",
+    "bklogin.component | bklogin.idp_plugins",
+    "bklogin.common",
+    "bklogin.utils",
+]

@@ -155,10 +155,10 @@ class Cache:
         results = self.cache.get_many(map_keys.keys(), version)
 
         data = {}
-        for key in map_keys:
+        for key, raw_key in map_keys.items():
             if key not in results:
                 continue
-            data[map_keys[key]] = results[key]
+            data[raw_key] = results[key]
         return data
 
     def set_many(self, data, timeout=DEFAULT_TIMEOUT, version=None):

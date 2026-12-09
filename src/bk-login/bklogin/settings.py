@@ -160,7 +160,6 @@ LANGUAGE_CODE = "zh-hans"
 LANGUAGE_COOKIE_NAME = "blueking_language"
 LOCALE_PATHS = [BASE_DIR / "locale"]
 USE_I18N = True
-USE_L10N = True
 USE_TZ = True
 TIME_ZONE = "Asia/Shanghai"
 
@@ -419,7 +418,7 @@ OTEL_DATA_TOKEN = env.str("OTEL_DATA_TOKEN", default="")
 # 是否记录 DB 相关 tracing
 OTEL_INSTRUMENT_DB_API = env.bool("OTEL_INSTRUMENT_DB_API", default=False)
 
-if ENABLE_OTEL_TRACE or SENTRY_DSN:
+if SENTRY_DSN:
     INSTALLED_APPS += ("bklogin.monitoring.tracing",)
 
 # ------------------------------------------ 蓝鲸通知中心配置 ------------------------------------------
