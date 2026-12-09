@@ -74,7 +74,7 @@ class DepartmentListCreateApi(generics.ListCreateAPIView):
                 Permission().allow_category_action(operator, IAMAction.MANAGE_DEPARTMENT, department)
 
             validate_parent_department_enabled(
-                department, request=request, name=data["name"], category_id=category_id, operator=operator
+                request, department, name=data["name"], category_id=category_id, operator=operator
             )
             dept.update({"parent": department, "order": department.get_max_order_in_children() + 1})
         else:

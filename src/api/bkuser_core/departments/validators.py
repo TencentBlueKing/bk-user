@@ -16,7 +16,7 @@ from bkuser_core.departments.models import Department
 logger = logging.getLogger(__name__)
 
 
-def validate_parent_department_enabled(parent: Department, request, name: str, category_id: int, operator: str) -> None:
+def validate_parent_department_enabled(request, parent: Department, name: str, category_id: int, operator: str) -> None:
     """创建或恢复子组织前，要求直接父组织处于启用状态。"""
     if parent.enabled:
         return

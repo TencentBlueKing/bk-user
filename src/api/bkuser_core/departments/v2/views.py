@@ -202,8 +202,8 @@ class DepartmentViewSet(AdvancedModelViewSet, AdvancedListAPIView):
         else:
             self.check_object_permissions(request, obj=serializer.validated_data.get("parent"))
             validate_parent_department_enabled(
+                request,
                 serializer.validated_data["parent"],
-                request=request,
                 name=validated_data["name"],
                 category_id=validated_data["category_id"],
                 operator=request.operator,
