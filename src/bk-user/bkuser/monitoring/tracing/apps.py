@@ -26,8 +26,7 @@ class TracingConfig(AppConfig):
     name = "bkuser.monitoring.tracing"
 
     def ready(self):
-        # OTel 按进程入口初始化（Web 在 wsgi.py，Celery 在下方信号回调），
-        # 避免在 prefork Master 进程提前创建导出线程和 gRPC channel
+        # OTel 按进程入口初始化（Web 在 wsgi.py，Celery 在下方信号回调），避免 prefork 前建线程和连接
         init_sentry_sdk(
             django_integrated=True,
             redis_integrated=True,

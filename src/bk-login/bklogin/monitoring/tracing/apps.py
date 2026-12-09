@@ -23,6 +23,7 @@ class TracingConfig(AppConfig):
     name = "bklogin.monitoring.tracing"
 
     def ready(self):
+        # OTel 按进程入口初始化（Web 在 wsgi.py 中初始化），避免在非 Web 进程中提前建线程和连接
         init_sentry_sdk(
             django_integrated=True,
             redis_integrated=False,
