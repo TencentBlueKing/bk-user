@@ -208,3 +208,35 @@ class TestDepartmentPlan:
 
         assert next(d for d in plan.departments if d.id == 900212).code == "v2-dept-900212"
         assert _issues(plan)["department_code_missing"].level == IssueLevel.ERROR
+
+
+class TestCustomFieldPlan:
+    def _employee_id(self, plan: MigrationPlan):
+        return next(f for f in plan.custom_fields if f.name == "employee_id")
+
+    def test_unique_downgraded_by_empty_values(self, v2_dataset, plan_options, builtin_field_names):
+        """多个用户没有填写唯一性字段（迁移为空字符串），v3 的唯一性校验同样会失败"""
+        plan = _plan(v2_dataset, plan_options, builtin_field_names)
+
+        assert self._employee_id(plan).unique is False
+        assert _issues(plan)["custom_field_unique_downgraded"].level == IssueLevel.WARNING
+
+    def test_unique_kept(self, v2_dataset, plan_options, builtin_field_names):
+        for idx, p in enumerate(v2_dataset.profiles):
+            p.extras["employee_id"] = f"E{idx:03d}"
+        plan = _plan(v2_dataset, plan_options, builtin_field_names)
+
+        assert self._employee_id(plan).unique is True
+        assert "custom_field_unique_downgraded" not in _issues(plan)
+
+    def test_unique_downgraded_by_duplicated_values(self, v2_dataset, plan_options, builtin_field_names):
+        for idx, p in enumerate(v2_dataset.profiles):
+            p.extras["employee_id"] = f"E{idx:03d}"
+        # 默认目录中 lisi 与 zhangsan 的工号重复
+        v2_dataset.profiles[2].extras["employee_id"] = v2_dataset.profiles[1].extras["employee_id"]
+        plan = _plan(v2_dataset, plan_options, builtin_field_names)
+
+        assert self._employee_id(plan).unique is False
+        assert _issues(plan)["custom_field_unique_downgraded"].samples == [
+            f"employee_id（1 个重复值，如 {DEFAULT_CATEGORY_ID}:employee_id='E001'）"
+        ]

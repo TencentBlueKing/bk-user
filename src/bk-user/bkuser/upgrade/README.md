@@ -153,6 +153,7 @@ python manage.py upgrade_from_v2 verify
   - v2 的长期未登录自动冻结（`enable_auto_freeze` / `freeze_after_days`）。v3 没有对应功能。
 - **其他不迁移的数据**：部门排序、timer 类型的自定义字段、extras 中未定义的 key、已软删除的用户和部门。precheck 会列出这些数据。
 - **用户状态**：v2 中被锁定（LOCKED）的用户会迁移为禁用状态。
+- **唯一性自定义字段**：v2 并未在所有入口都校验唯一性，如果同一目录内存在重复值（包括多个用户为空值），该字段会按**非唯一**字段迁移，precheck 中会给出 `custom_field_unique_downgraded` 提示。否则 v3 的同步 / 导入会因唯一性校验失败（v3 只忽略 `None`，空字符串也参与比较）。
 - **登录态**：迁移后旧的登录态全部失效，所有用户需要重新登录。
 
 ## 非默认目录的用户名后缀

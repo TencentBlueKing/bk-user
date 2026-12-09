@@ -50,6 +50,7 @@ from bkuser.apps.tenant.models import (
     TenantDepartmentIDRecord,
     TenantManager,
     TenantUser,
+    TenantUserCustomField,
     TenantUserIDGenerateConfig,
 )
 from bkuser.biz.idp_data_source import IdpDataSourceRelationHandler
@@ -180,6 +181,14 @@ class TestApply:
         MigrationWriter(migrated).apply()
 
         assert DataSource.objects.get(id=DEFAULT_CATEGORY_ID).get_plugin_cfg().password_expire.valid_time == 30
+
+    def test_custom_field_downgraded_on_rerun(self, migrated):
+        """已存在的唯一性字段，在存在重复值时会被取消唯一性"""
+        TenantUserCustomField.objects.filter(tenant_id="default", name="employee_id").update(unique=True)
+
+        MigrationWriter(migrated).apply()
+
+        assert TenantUserCustomField.objects.get(tenant_id="default", name="employee_id").unique is False
 
     def test_user_attributes(self, migrated):
         zhangsan = TenantUser.objects.select_related("data_source_user").get(id="zhangsan")

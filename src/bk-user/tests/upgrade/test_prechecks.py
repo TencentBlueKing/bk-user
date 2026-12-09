@@ -91,10 +91,3 @@ def test_unsupported_password_algorithm(v2_dataset, plan_options, builtin_field_
     issues = _issues(v2_dataset, plan_options, builtin_field_names)
 
     assert issues["password_algorithm_unsupported"].samples == ["zhangsan (md5)"]
-
-
-def test_unique_custom_field_violated(v2_dataset, plan_options, builtin_field_names):
-    v2_dataset.profiles[2].extras = {"employee_id": "E001"}
-    issues = _issues(v2_dataset, plan_options, builtin_field_names)
-
-    assert issues["custom_field_unique_violated"].samples == [f"{DEFAULT_CATEGORY_ID}:employee_id=E001"]
