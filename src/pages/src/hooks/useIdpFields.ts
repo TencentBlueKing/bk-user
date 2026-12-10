@@ -5,6 +5,7 @@ import { t } from '@/language/index';
 
 /**
  * 内置/自定义字段下拉选项，数据源 ↔ 认证源匹配各场景共用：
+ * 只用于匹配规则的 target_field（数据源侧字段）；认证源侧字段 source_field 由用户手填，不受此列表限制。
  * refs 由调用方拉取 getFields 后填充，或直接调用 loadFields
  */
 export function useIdpFields() {

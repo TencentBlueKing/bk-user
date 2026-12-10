@@ -54,13 +54,12 @@ import { onMounted, ref } from 'vue';
 import QuickLoginConfig from './components/QuickLoginConfig.vue';
 
 import { postOperationsSync } from '@/http/dataSourceFiles';
-import { t } from '@/language/index';
 import router from '@/router';
 
 interface IProps {
   title: string;
   dataSourceId: number;
-  /** 本地数据源不展示「保存并同步」，账密登录快捷勾选仅本地数据源可用，由父组件按数据源类型传入 */
+  /** 本地数据源不展示「保存并同步」，账密登录快捷配置仅本地数据源可用，由父组件按数据源类型传入 */
   isLocal?: boolean;
   /** 是否为新建成功；更新成功沿用原有展示，不出现认证源快捷配置 */
   isCreate?: boolean;
@@ -99,15 +98,14 @@ const saveBeforeLeave = async () => {
   return !window.changeInput;
 };
 
-// 本地数据源的「保存」：只落库快捷认证源配置，不同步也不离开
+// 本地数据源无需同步，「保存」只落库快捷认证源配置，成功后离开到数据源列表，与「保存并同步」对齐
 const handleSaveOnly = async () => {
   if (operating.value) return;
   operating.value = true;
   try {
-    const savedAny = await loginConfigRef.value?.save();
-    if (!savedAny) {
-      Message({ theme: 'warning', message: t('没有需要保存的更改') });
-    }
+    const result = await loginConfigRef.value?.save();
+    if (!result) return;
+    router.push({ name: 'dataSource' });
   } catch (error) {
     console.error(error);
   } finally {
@@ -154,7 +152,7 @@ onMounted(() => {
     position: absolute;
     top: 50%;
     left: 50%;
-    // 固定为匹配卡片宽度：勾选/取消勾选时内容块宽度不变，避免水平居中位置跳动
+    // 固定为匹配卡片宽度：选择/移除登录方式时内容块宽度不变，避免水平居中位置跳动
     width: 560px;
     transform: translate(-50%, -50%);
 
