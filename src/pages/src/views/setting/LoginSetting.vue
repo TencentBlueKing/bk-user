@@ -105,7 +105,7 @@
             @cancel="cancelEdit"
           />
         </template>
-        <template v-else-if="activeItem?.id === 'wecom'">
+        <template v-else-if="activeItem?.id === IDP_PLUGIN.WECOM">
           <WeComView
             v-if="!detailsConfig.isEdit"
             :key="detailsKey"
@@ -152,6 +152,7 @@ import LocalView from './auth-config/LocalView.vue';
 import WeCom from './auth-config/WeCom.vue';
 import WeComView from './auth-config/WeComView.vue';
 
+import { IDP_PLUGIN } from '@/common/constant';
 import {
   getIdps,
   getIdpsPlugins,
@@ -211,7 +212,7 @@ const initIdpsPlugins = async () => {
 
     idpsPlugins.value = plugins.map(plugin => ({
       ...plugin,
-      logo: plugin.logo || (plugin.id === 'wecom' ? wecomLogo : fallbackLogo),
+      logo: plugin.logo || (plugin.id === IDP_PLUGIN.WECOM ? wecomLogo : fallbackLogo),
     }));
 
     // 插件列表包含全部可配置的认证源，而已配置列表可能少于插件列表，

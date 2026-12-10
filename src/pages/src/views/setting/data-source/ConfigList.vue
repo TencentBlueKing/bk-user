@@ -82,14 +82,16 @@
           @click="handleClickDataSource(source)"
         >
           <template #name-suffix>
-            <bk-tag
+            <bk-loading
               v-for="tag in dataSourceLoginTags[source.id]"
-              :key="tag.text"
-              class="ml-[8px] login-tag"
-              :theme="tag.theme"
+              :key="`${source.id}-${tag.pluginId}`"
+              :loading="!!tag.pending"
+              size="small"
             >
-              {{ tag.text }}
-            </bk-tag>
+              <bk-tag class="ml-[8px] login-tag" :theme="tag.theme">
+                {{ tag.text }}
+              </bk-tag>
+            </bk-loading>
           </template>
           <template #right>
             <div class="flex items-center" @click.stop>
@@ -183,7 +185,7 @@
       :data-source-id="loginConfigSource?.id"
       :data-source-name="loginConfigSource?.name"
       :is-local="loginConfigSource?.plugin_id === 'local'"
-      @success="loadDataSourceLoginTags"
+      @success="handleLoginConfigSuccess"
     />
     <!-- 数据更新记录 -->
     <bk-sideslider
@@ -211,6 +213,7 @@ import LoginConfigDialog from './components/LoginConfigDialog.vue';
 import HttpDetails from './HttpDetails.vue';
 import LocalDetails from './LocalDetails.vue';
 
+import { IDP_PLUGIN } from '@/common/constant';
 import DataSourceItem from '@/components/DataSourceItem.vue';
 import ImportDialog from '@/components/import-dialog/import-dialog.vue';
 import MainBreadcrumbsDetails from '@/components/layouts/MainBreadcrumbsDetails.vue';
@@ -383,28 +386,93 @@ const changeLog = () => {
   updateConfig.isShow = true;
 };
 
-/** 登录方式标签配置：目前仅支持账密/企微两种，theme 对应 bk-tag */
-const LOGIN_TAG_CONFIG: Record<string, { text: string; theme: 'success' | 'info' }> = {
-  local: { text: t('账密登录'), theme: 'success' },
-  wecom: { text: t('企微登录'), theme: 'info' },
+/** 登录方式标签文案：账密/企微沿用既有译法，其余插件取认证源插件名 */
+const LOGIN_TAG_TEXT: Record<string, string> = {
+  [IDP_PLUGIN.LOCAL]: t('账密登录'),
+  [IDP_PLUGIN.WECOM]: t('企微登录'),
 };
+const getLoginTag = (plugin: { id: string; name: string }): { text: string; theme: 'success' | 'info' } => ({
+  text: LOGIN_TAG_TEXT[plugin.id] || plugin.name,
+  theme: plugin.id === IDP_PLUGIN.LOCAL ? 'success' : 'info',
+});
 
 /** 各数据源被哪些登录方式的认证源覆盖（key 为数据源 id） */
-const dataSourceLoginTags = ref<Record<number, { text: string; theme: 'success' | 'info' }[]>>({});
+interface LoginTag {
+  pluginId: string;
+  text: string;
+  theme: 'success' | 'info';
+  /** 乐观展示的标签：重拉校验期间显示 loading，重拉失败只清 loading 保留标签 */
+  pending?: boolean;
+}
+const dataSourceLoginTags = ref<Record<number, LoginTag[]>>({});
 
 // 认证源列表接口不返回生效范围，需逐个取详情后反查数据源 id（认证源数量少，可接受）
 const loadDataSourceLoginTags = async () => {
   const idpsRes = await getIdps('');
-  const targets = (idpsRes.data || []).filter(item => LOGIN_TAG_CONFIG[item.plugin.id] && item.status === 'enabled');
-  const details = await Promise.all(targets.map(item => getIdpsDetails(item.id)));
-  const tagMap: Record<number, { text: string; theme: 'success' | 'info' }[]> = {};
+  // 只看绑定关系不看认证源 status：数据源与认证源解耦，是否启用由认证源自己决定
+  const targets = idpsRes.data || [];
+  // 单项详情失败只跳过该认证源，与快捷配置弹窗口径一致
+  const results = await Promise.allSettled(targets.map(item => getIdpsDetails(item.id, { globalError: false })));
+  const details = results.flatMap(result => (
+    result.status === 'fulfilled' && result.value?.data ? [result.value.data] : []
+  ));
+  // 请求失败包含 rejected 与未登录等被拦截器吞掉（resolve 成 undefined）的情况
+  const failedPluginIds = results.flatMap((result, index) => (
+    result.status === 'fulfilled' && result.value?.data ? [] : [targets[index].plugin.id]
+  ));
+
+  const tagMap: Record<number, LoginTag[]> = {};
   details.forEach((detail) => {
-    const config = LOGIN_TAG_CONFIG[detail.data.plugin.id];
-    detail.data.data_source_match_rules.forEach((rule) => {
-      (tagMap[rule.data_source_id] ||= []).push({ text: config.text, theme: config.theme });
+    const config = getLoginTag(detail.plugin);
+    (detail.data_source_match_rules ?? []).forEach(({ data_source_id }) => {
+      const tags = tagMap[data_source_id] || [];
+      tagMap[data_source_id] = tags;
+      // 同一认证源可能有多条匹配规则；认证源按插件唯一（后端保证），故按 pluginId 去重
+      if (!tags.some(tag => tag.pluginId === detail.plugin.id)) {
+        tags.push({ pluginId: detail.plugin.id, ...config });
+      }
+    });
+  });
+  // 详情请求失败的认证源沿用旧标签，避免一次抖动把已展示的登录方式清空；
+  // 刚编辑的数据源除外，否则纯移除时旧标签会被回填，移除结果看不到
+  const editingSourceId = loginConfigSource.value?.id;
+  Object.entries(dataSourceLoginTags.value).forEach(([dataSourceId, tags]) => {
+    const id = Number(dataSourceId);
+    if (id === editingSourceId) return;
+    tags.forEach((tag) => {
+      if (!failedPluginIds.includes(tag.pluginId)) return;
+      const current = tagMap[id] ?? [];
+      tagMap[id] = current;
+      if (!current.some(item => item.pluginId === tag.pluginId)) current.push({ ...tag, pending: false });
     });
   });
   dataSourceLoginTags.value = tagMap;
+};
+
+/** 弹窗保存成功后先乐观挂上标签，再重拉校验；纯移除时 plugins 为空，仍需重拉去掉旧标签 */
+const handleLoginConfigSuccess = async (plugins: { id: string; name: string }[]) => {
+  const source = loginConfigSource.value;
+  if (!source) return;
+  const existing = dataSourceLoginTags.value[source.id] ?? [];
+  const added = plugins
+    .filter(plugin => !existing.some(tag => tag.pluginId === plugin.id))
+    .map(plugin => ({ pluginId: plugin.id, pending: true, ...getLoginTag(plugin) }));
+  if (added.length) {
+    dataSourceLoginTags.value = {
+      ...dataSourceLoginTags.value,
+      [source.id]: [...existing, ...added],
+    };
+  }
+  try {
+    await loadDataSourceLoginTags();
+  } catch (error) {
+    console.error(error);
+    // 保存已成功，重拉失败只清掉 loading，保留乐观标签（下次进入/刷新会校正）
+    dataSourceLoginTags.value = {
+      ...dataSourceLoginTags.value,
+      [source.id]: (dataSourceLoginTags.value[source.id] ?? []).map(tag => ({ ...tag, pending: false })),
+    };
+  }
 };
 
 const handleInit = async () => {

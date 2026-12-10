@@ -1,66 +1,83 @@
 <template>
-  <div class="login-options">
-    <bk-checkbox
-      v-bk-tooltips="{ content: localTooltip, disabled: !localTooltip, placement: 'top' }"
-      class="login-option"
-      :model-value="modelValue.local"
-      :disabled="!isLocal || !localEnablePassword"
-      @change="(value: boolean) => emit('update:modelValue', { ...modelValue, local: value })"
-    >
-      {{ $t('使用账密登录') }}
-    </bk-checkbox>
-    <bk-checkbox
-      v-bk-tooltips="{ content: wecomTooltip, disabled: !wecomTooltip, placement: 'top' }"
-      class="login-option"
-      :model-value="modelValue.wecom"
-      :disabled="!wecomExists"
-      @change="(value: boolean) => emit('update:modelValue', { ...modelValue, wecom: value })"
-    >
-      {{ $t('使用企业微信登录') }}
-    </bk-checkbox>
-  </div>
+  <bk-select
+    :model-value="modelValue"
+    multiple
+    multiple-mode="tag"
+    :clearable="false"
+    :placeholder="$t('登录方式')"
+    @change="(value: string[]) => emit('update:modelValue', value)"
+  >
+    <bk-option
+      v-for="plugin in plugins"
+      :key="plugin.id"
+      v-bk-tooltips="{ content: tooltipOf(plugin.id), disabled: !tooltipOf(plugin.id), placement: 'right' }"
+      :id="plugin.id"
+      :name="plugin.name"
+      :disabled="isDisabled(plugin.id) || isLocked(plugin.id)"
+    />
+    <template #tagRender="item">
+      <span :class="{ 'is-locked-tag': isLocked(item.value) }">{{ nameOf(item.value) }}</span>
+    </template>
+  </bk-select>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-
+import { IDP_PLUGIN } from '@/common/constant';
 import { t } from '@/language/index';
 
-interface IChecked {
-  local: boolean;
-  wecom: boolean;
+interface IPlugin {
+  id: string;
+  name: string;
 }
 
 interface IProps {
-  /** 仅本地数据源可勾选账密登录 */
+  plugins: IPlugin[];
+  /** 仅本地数据源可选择账密登录 */
   isLocal: boolean;
-  /** 本地数据源是否开启密码功能，未开启时账密登录勾选禁用 */
+  /** 本地数据源是否开启密码功能，未开启时账密登录不可选 */
   localEnablePassword: boolean;
-  /** 企微认证源是否已创建，未创建时勾选禁用 */
-  wecomExists: boolean;
-  /** 登录方式勾选态，账密与企业微信各一位 */
-  modelValue: IChecked;
+  /** 各插件认证源是否已创建，未创建时不可选 */
+  existsMap: Record<string, boolean>;
+  /** 登录方式选中态，插件 id 数组 */
+  modelValue: string[];
+  /** 不可移除的插件：该认证源仅对当前数据源生效，移除后规则会为空 */
+  lockedIds?: string[];
 }
 
 const props = defineProps<IProps>();
 const emit = defineEmits<{
-  'update:modelValue': [value: IChecked];
+  'update:modelValue': [value: string[]];
 }>();
 
-/** 账密登录勾选禁用提示，未命中限制条件时为空（tooltip 不弹出） */
-const localTooltip = computed(() => {
-  if (!props.isLocal) return t('仅本地数据源支持账密登录');
-  if (!props.localEnablePassword) return t('本地数据源未开启密码功能');
-  return '';
-});
+const lockedTip = t('不允许移除：该认证源只剩当前数据源，移除后将没有可用的数据源');
 
-/** 企微认证源尚未创建时勾选禁用 */
-const wecomTooltip = computed(() => (props.wecomExists ? '' : t('尚未创建该认证源，请前往登录设置创建')));
+const isLocked = (pluginId: string) => (props.lockedIds ?? []).includes(pluginId);
+
+const isDisabled = (pluginId: string) => {
+  if (pluginId === IDP_PLUGIN.LOCAL) return !props.isLocal || !props.localEnablePassword;
+  return !props.existsMap[pluginId];
+};
+
+const nameOf = (pluginId: string) => props.plugins.find(plugin => plugin.id === pluginId)?.name ?? pluginId;
+
+const tooltipOf = (pluginId: string) => {
+  if (isLocked(pluginId)) return lockedTip;
+  if (pluginId === IDP_PLUGIN.LOCAL) {
+    if (!props.isLocal) return t('仅本地数据源支持账密登录');
+    if (!props.localEnablePassword) return t('本地数据源未开启密码功能');
+    return '';
+  }
+  return props.existsMap[pluginId] ? '' : t('尚未创建该认证源，请前往登录设置创建');
+};
 </script>
 
 <style lang="less" scoped>
-.login-options {
-  display: flex;
-  gap: 24px;
+// bk-select 的 tag 固定 closable，锁定项靠内容上的标记隐藏外层关闭图标（关闭图标带内联 display，需 !important）
+:deep(.bk-tag-closable:has(.is-locked-tag)) .bk-tag-close {
+  display: none !important;
+}
+
+.is-locked-tag {
+  cursor: not-allowed;
 }
 </style>
