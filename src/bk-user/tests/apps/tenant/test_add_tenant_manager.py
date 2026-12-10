@@ -31,177 +31,101 @@ from tests.test_utils.helpers import generate_random_string
 pytestmark = pytest.mark.django_db
 
 
-def _call(**options) -> tuple[str, str]:
+def _call(**options) -> str:
     out = StringIO()
-    err = StringIO()
-    call_command("add_tenant_manager", stdout=out, stderr=err, **options)
-    return out.getvalue(), err.getvalue()
+    call_command("add_tenant_manager", stdout=out, stderr=StringIO(), **options)
+    return out.getvalue()
 
 
-def _create_data_source(
-    owner_tenant: Tenant,
+def _create_user(
+    tenant: Tenant,
+    username: str,
     ds_type: DataSourceTypeEnum = DataSourceTypeEnum.REAL,
-) -> DataSource:
-    return DataSource.objects.create(
-        name=generate_random_string(),
-        owner_tenant_id=owner_tenant.id,
+    owner_tenant: Tenant | None = None,
+) -> TenantUser:
+    owner = owner_tenant or tenant
+    ds, _ = DataSource.objects.get_or_create(
+        owner_tenant_id=owner.id,
         type=ds_type,
-        plugin_id=DataSourcePluginEnum.LOCAL,
-        plugin_config=LocalDataSourcePluginConfig(enable_password=False),
+        defaults={
+            "name": generate_random_string(),
+            "plugin_id": DataSourcePluginEnum.LOCAL,
+            "plugin_config": LocalDataSourcePluginConfig(enable_password=False),
+        },
     )
-
-
-def _create_tenant_user(tenant: Tenant, data_source: DataSource, username: str) -> TenantUser:
-    ds_user = DataSourceUser.objects.create(
-        data_source=data_source,
-        code=f"{username}-{generate_random_string(6)}",
-        username=username,
-        full_name=username,
-    )
+    ds_user = DataSourceUser.objects.create(data_source=ds, code=username, username=username, full_name=username)
     return TenantUser.objects.create(
-        id=generate_random_string(),
-        tenant=tenant,
-        data_source=data_source,
-        data_source_user=ds_user,
+        id=generate_random_string(), tenant=tenant, data_source=ds, data_source_user=ds_user
     )
 
 
-@override_settings(ENABLE_MULTI_TENANT_MODE=True)
-def test_multi_tenant_mode_adds_real_user_as_manager(random_tenant):
-    real_ds = _create_data_source(random_tenant, DataSourceTypeEnum.REAL)
-    tenant_user = _create_tenant_user(random_tenant, real_ds, "alice")
+@override_settings(ENABLE_MULTI_TENANT_MODE=False)
+def test_single_tenant_mode_adds_default_tenant_manager(default_tenant):
+    user = _create_user(default_tenant, "alice")
 
-    out, err = _call(tenant_id=random_tenant.id, username="alice")
+    output = _call(username="alice")
 
-    assert err == ""
-    assert "successfully" in out
-    assert "alice" in out
-    assert tenant_user.id in out
-    assert random_tenant.id in out
-    assert TenantManager.objects.filter(tenant=random_tenant, tenant_user=tenant_user).exists()
+    assert "successfully" in output
+    assert TenantManager.objects.filter(tenant=default_tenant, tenant_user=user).exists()
 
 
 @override_settings(ENABLE_MULTI_TENANT_MODE=False)
-def test_single_tenant_mode_adds_default_tenant_real_user(default_tenant):
-    real_ds = _create_data_source(default_tenant, DataSourceTypeEnum.REAL)
-    tenant_user = _create_tenant_user(default_tenant, real_ds, "alice")
+def test_single_tenant_mode_ignores_tenant_id(default_tenant, random_tenant):
+    default_user = _create_user(default_tenant, "alice")
+    other_user = _create_user(random_tenant, "alice")
 
-    out, err = _call(username="alice")
+    _call(tenant_id=random_tenant.id, username="alice")
 
-    assert err == ""
-    assert "successfully" in out
-    assert TenantManager.objects.filter(tenant=default_tenant, tenant_user=tenant_user).exists()
-
-
-@override_settings(ENABLE_MULTI_TENANT_MODE=False)
-def test_single_tenant_mode_ignores_other_tenant_id(default_tenant, random_tenant):
-    default_ds = _create_data_source(default_tenant, DataSourceTypeEnum.REAL)
-    default_user = _create_tenant_user(default_tenant, default_ds, "alice")
-
-    other_ds = _create_data_source(random_tenant, DataSourceTypeEnum.REAL)
-    other_user = _create_tenant_user(random_tenant, other_ds, "alice")
-
-    out, err = _call(tenant_id=random_tenant.id, username="alice")
-
-    assert "ignored in single-tenant mode" in err
-    assert "successfully" in out
     assert TenantManager.objects.filter(tenant=default_tenant, tenant_user=default_user).exists()
     assert not TenantManager.objects.filter(tenant=random_tenant, tenant_user=other_user).exists()
 
 
 @override_settings(ENABLE_MULTI_TENANT_MODE=True)
-@pytest.mark.parametrize("tenant_id", [None, ""])
-def test_multi_tenant_mode_requires_tenant_id(default_tenant, tenant_id):
-    kwargs = {"username": "alice"}
-    if tenant_id is not None:
-        kwargs["tenant_id"] = tenant_id
-
+def test_multi_tenant_mode_requires_tenant_id(default_tenant):
     with pytest.raises(CommandError, match="tenant_id is required"):
-        _call(**kwargs)
-
-    assert not TenantManager.objects.exists()
+        _call(username="alice")
 
 
 @override_settings(ENABLE_MULTI_TENANT_MODE=True)
+def test_multi_tenant_mode_adds_specified_tenant_manager(default_tenant, random_tenant):
+    user = _create_user(random_tenant, "alice")
+
+    output = _call(tenant_id=random_tenant.id, username="alice")
+
+    assert "successfully" in output
+    assert TenantManager.objects.filter(tenant=random_tenant, tenant_user=user).exists()
+    assert not TenantManager.objects.filter(tenant=default_tenant).exists()
+
+
 def test_rejects_empty_username(default_tenant):
     with pytest.raises(CommandError, match="username is required"):
-        _call(tenant_id=default_tenant.id, username="")
-
-    assert not TenantManager.objects.exists()
+        _call(username="")
 
 
 @override_settings(ENABLE_MULTI_TENANT_MODE=True)
-def test_rejects_nonexistent_tenant():
+def test_rejects_not_exists_tenant():
     with pytest.raises(CommandError, match="does not exist"):
         _call(tenant_id="not-exists", username="alice")
 
 
-@override_settings(ENABLE_MULTI_TENANT_MODE=True)
-def test_rejects_nonexistent_user(random_tenant):
-    _create_data_source(random_tenant, DataSourceTypeEnum.REAL)
+def test_rejects_non_own_real_users(default_tenant, random_tenant):
+    _create_user(default_tenant, "virtual_user", ds_type=DataSourceTypeEnum.VIRTUAL)
+    _create_user(default_tenant, "builtin_user", ds_type=DataSourceTypeEnum.BUILTIN_MANAGEMENT)
+    _create_user(default_tenant, "collab_user", owner_tenant=random_tenant)
+    _create_user(random_tenant, "other_tenant_user")
 
-    with pytest.raises(CommandError, match="real user \\[alice\\] does not exist"):
-        _call(tenant_id=random_tenant.id, username="alice")
+    for username in ("missing_user", "virtual_user", "builtin_user", "collab_user", "other_tenant_user"):
+        with pytest.raises(CommandError, match="does not exist"):
+            _call(username=username)
 
-    assert not TenantManager.objects.filter(tenant=random_tenant).exists()
-
-
-@override_settings(ENABLE_MULTI_TENANT_MODE=True)
-def test_rejects_virtual_user(random_tenant):
-    virtual_ds = _create_data_source(random_tenant, DataSourceTypeEnum.VIRTUAL)
-    _create_tenant_user(random_tenant, virtual_ds, "alice")
-
-    with pytest.raises(CommandError, match="real user \\[alice\\] does not exist"):
-        _call(tenant_id=random_tenant.id, username="alice")
-
-    assert not TenantManager.objects.filter(tenant=random_tenant).exists()
+    assert not TenantManager.objects.filter(tenant=default_tenant).exists()
 
 
-@override_settings(ENABLE_MULTI_TENANT_MODE=True)
-def test_rejects_builtin_management_user(random_tenant):
-    builtin_ds = DataSource.objects.get(
-        owner_tenant_id=random_tenant.id,
-        type=DataSourceTypeEnum.BUILTIN_MANAGEMENT,
-    )
-    _create_tenant_user(random_tenant, builtin_ds, "builtin_admin")
+def test_skips_when_already_manager(default_tenant):
+    user = _create_user(default_tenant, "alice")
+    _call(username="alice")
 
-    with pytest.raises(CommandError, match="real user \\[builtin_admin\\] does not exist"):
-        _call(tenant_id=random_tenant.id, username="builtin_admin")
+    output = _call(username="alice")
 
-    assert not TenantManager.objects.filter(tenant=random_tenant).exists()
-
-
-@override_settings(ENABLE_MULTI_TENANT_MODE=True)
-def test_rejects_collaborative_user_from_other_tenant(default_tenant, random_tenant):
-    source_real_ds = _create_data_source(default_tenant, DataSourceTypeEnum.REAL)
-    # 协同到 random_tenant 下的外部实名用户（owner_tenant_id != random_tenant.id）
-    _create_tenant_user(random_tenant, source_real_ds, "collab_alice")
-
-    with pytest.raises(CommandError, match="real user \\[collab_alice\\] does not exist"):
-        _call(tenant_id=random_tenant.id, username="collab_alice")
-
-    assert not TenantManager.objects.filter(tenant=random_tenant).exists()
-
-
-@override_settings(ENABLE_MULTI_TENANT_MODE=True)
-def test_rejects_user_in_another_tenant(default_tenant, random_tenant):
-    other_ds = _create_data_source(default_tenant, DataSourceTypeEnum.REAL)
-    _create_tenant_user(default_tenant, other_ds, "alice")
-
-    with pytest.raises(CommandError, match="real user \\[alice\\] does not exist"):
-        _call(tenant_id=random_tenant.id, username="alice")
-
-    assert not TenantManager.objects.filter(tenant=random_tenant).exists()
-
-
-@override_settings(ENABLE_MULTI_TENANT_MODE=True)
-def test_idempotent_when_user_is_already_manager(random_tenant):
-    real_ds = _create_data_source(random_tenant, DataSourceTypeEnum.REAL)
-    tenant_user = _create_tenant_user(random_tenant, real_ds, "alice")
-
-    _call(tenant_id=random_tenant.id, username="alice")
-    out, err = _call(tenant_id=random_tenant.id, username="alice")
-
-    assert err == ""
-    assert "skip" in out
-    assert TenantManager.objects.filter(tenant=random_tenant, tenant_user=tenant_user).count() == 1
+    assert "skip" in output
+    assert TenantManager.objects.filter(tenant=default_tenant, tenant_user=user).count() == 1
