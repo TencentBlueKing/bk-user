@@ -336,7 +336,7 @@ class VirtualUserAppRelation(TimestampedModel):
 
     class Meta:
         unique_together = [("tenant_user", "app_code")]
-        index_together = [("app_code", "tenant_user")]
+        indexes = [models.Index(fields=["app_code", "tenant_user"], name="tenant_vu_app_user_idx")]
 
 
 class VirtualUserOwnerRelation(TimestampedModel):
@@ -351,4 +351,4 @@ class VirtualUserOwnerRelation(TimestampedModel):
 
     class Meta:
         unique_together = [("tenant_user", "owner")]
-        index_together = [("owner", "tenant_user")]
+        indexes = [models.Index(fields=["owner", "tenant_user"], name="tenant_vu_owner_user_idx")]

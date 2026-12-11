@@ -9,7 +9,7 @@ help: ## 展示可用 make 命令及说明
 init: ## 初始化 pre-commit, python 依赖包
 	pip install pre-commit
 	pre-commit install
-	pip install uv==0.7.19
+	pip install uv==0.13.7
 	uv sync
 
 

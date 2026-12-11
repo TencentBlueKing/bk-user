@@ -187,7 +187,6 @@ LANGUAGES = DEFAULT_LANGUAGES + EXTRA_LANGUAGES
 LANGUAGE_COOKIE_NAME = "blueking_language"
 LOCALE_PATHS = [BASE_DIR / "locale"]
 USE_I18N = True
-USE_L10N = True
 USE_TZ = True
 TIME_ZONE = "Asia/Shanghai"
 
@@ -720,8 +719,8 @@ ENABLE_OTEL_TRACE = env.bool("ENABLE_OTEL_TRACE", False)
 OTEL_SERVICE_NAME = env.str("OTEL_SERVICE_NAME", "bk-user")
 # sdk 采样规则（always_on / always_off ...）
 OTEL_SAMPLER = env.str("OTEL_SAMPLER", "always_on")
-# OTEL 上报地址（grpc）
-OTEL_GRPC_URL = env.str("OTEL_GRPC_URL", "")
+# OTEL 上报地址（http）
+OTEL_HTTP_URL = env.str("OTEL_HTTP_URL", "")
 # OTEL 上报到监控平台的数据 Token，可通过监控平台上新建应用获得
 OTEL_DATA_TOKEN = env.str("OTEL_DATA_TOKEN", "")
 # 是否记录 DB 相关 tracing
