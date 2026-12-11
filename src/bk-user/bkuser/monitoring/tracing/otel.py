@@ -14,8 +14,6 @@
 #
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
-import threading
-
 import gevent.monkey
 import grpc.experimental.gevent
 from django.conf import settings
@@ -28,32 +26,29 @@ from opentelemetry.sdk.trace.sampling import _KNOWN_SAMPLERS
 
 from .instrumentor import BKUserInstrumentor
 
-_setup_lock = threading.Lock()
-
 
 def setup_trace_config() -> None:
     # 注：测试用的 jaeger 也是直接使用 otlp_exporter 即可
     # pypi ref: https://pypi.org/project/opentelemetry-exporter-jaeger/
     # Since v1.35, the Jaeger supports OTLP natively. Please use the OTLP exporter instead.
-    with _setup_lock:
-        if not isinstance(trace.get_tracer_provider(), trace.ProxyTracerProvider):
-            return
+    if not isinstance(trace.get_tracer_provider(), trace.ProxyTracerProvider):
+        return
 
-        if gevent.monkey.is_module_patched("socket"):
-            grpc.experimental.gevent.init_gevent()
+    if gevent.monkey.is_module_patched("socket"):
+        grpc.experimental.gevent.init_gevent()
 
-        provider = TracerProvider(
-            resource=Resource.create(
-                {
-                    "service.name": settings.OTEL_SERVICE_NAME,
-                    "bk.data.token": settings.OTEL_DATA_TOKEN,
-                },
-            ),
-            sampler=_KNOWN_SAMPLERS[settings.OTEL_SAMPLER],  # type: ignore
-        )
-        otlp_exporter = OTLPSpanExporter(endpoint=settings.OTEL_GRPC_URL, insecure=True)
-        provider.add_span_processor(BatchSpanProcessor(otlp_exporter))
-        trace.set_tracer_provider(provider)
+    provider = TracerProvider(
+        resource=Resource.create(
+            {
+                "service.name": settings.OTEL_SERVICE_NAME,
+                "bk.data.token": settings.OTEL_DATA_TOKEN,
+            },
+        ),
+        sampler=_KNOWN_SAMPLERS[settings.OTEL_SAMPLER],  # type: ignore
+    )
+    otlp_exporter = OTLPSpanExporter(endpoint=settings.OTEL_GRPC_URL, insecure=True)
+    provider.add_span_processor(BatchSpanProcessor(otlp_exporter))
+    trace.set_tracer_provider(provider)
 
 
 def setup_by_settings() -> None:
