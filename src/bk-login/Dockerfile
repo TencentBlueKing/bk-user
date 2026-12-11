@@ -22,7 +22,7 @@ WORKDIR /app
 COPY src/bk-login/pyproject.toml /app
 COPY src/bk-login/uv.lock /app
 
-RUN export UV_PROJECT_ENVIRONMENT=/usr/local/ && uv sync --locked --no-cache
+RUN export UV_PROJECT_ENVIRONMENT=/usr/local/ && uv sync --locked --no-dev --no-cache
 
 COPY src/bk-login/bklogin /app/bklogin
 COPY src/bk-login/bin /app/bin
