@@ -14,11 +14,9 @@
 #
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
-import gevent.monkey
-import grpc.experimental.gevent
 from django.conf import settings
 from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
@@ -31,11 +29,6 @@ def setup_trace_config() -> None:
     # 注：测试用的 jaeger 也是直接使用 otlp_exporter 即可
     # pypi ref: https://pypi.org/project/opentelemetry-exporter-jaeger/
     # Since v1.35, the Jaeger supports OTLP natively. Please use the OTLP exporter instead.
-    # Gunicorn gevent Worker 下需在创建 gRPC Exporter 前接入 gevent 事件循环，避免 C++ grpcio 阻塞并发协程；
-    # 通过 is_module_patched 判断，确保非 gevent 进程仍使用原生 gRPC IO 引擎
-    if gevent.monkey.is_module_patched("socket"):
-        grpc.experimental.gevent.init_gevent()
-
     provider = TracerProvider(
         resource=Resource.create(
             {
@@ -45,7 +38,7 @@ def setup_trace_config() -> None:
         ),
         sampler=_KNOWN_SAMPLERS[settings.OTEL_SAMPLER],  # type: ignore
     )
-    otlp_exporter = OTLPSpanExporter(endpoint=settings.OTEL_GRPC_URL, insecure=True)
+    otlp_exporter = OTLPSpanExporter(endpoint=settings.OTEL_HTTP_URL)
     provider.add_span_processor(BatchSpanProcessor(otlp_exporter))
     trace.set_tracer_provider(provider)
 
