@@ -26,7 +26,7 @@ ENV BK_BUILD_VERSION=${BK_BUILD_VERSION}
 COPY src/bk-user/pyproject.toml /app
 COPY src/bk-user/uv.lock /app
 
-RUN export UV_PROJECT_ENVIRONMENT=/usr/local/ && uv sync --locked --no-cache
+RUN export UV_PROJECT_ENVIRONMENT=/usr/local/ && uv sync --locked --no-dev --no-cache
 
 COPY src/bk-user/bkuser /app/bkuser
 COPY src/bk-user/bin /app/bin
