@@ -31,9 +31,6 @@ def setup_trace_config() -> None:
     # 注：测试用的 jaeger 也是直接使用 otlp_exporter 即可
     # pypi ref: https://pypi.org/project/opentelemetry-exporter-jaeger/
     # Since v1.35, the Jaeger supports OTLP natively. Please use the OTLP exporter instead.
-    if not isinstance(trace.get_tracer_provider(), trace.ProxyTracerProvider):
-        return
-
     # Gunicorn gevent Worker 下需在创建 gRPC Exporter 前接入 gevent 事件循环，避免 C++ grpcio 阻塞并发协程；
     # 通过 is_module_patched 判断，确保 Celery 等非 gevent 进程仍使用原生 gRPC IO 引擎
     if gevent.monkey.is_module_patched("socket"):
