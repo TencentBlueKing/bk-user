@@ -418,7 +418,7 @@ OTEL_DATA_TOKEN = env.str("OTEL_DATA_TOKEN", default="")
 # 是否记录 DB 相关 tracing
 OTEL_INSTRUMENT_DB_API = env.bool("OTEL_INSTRUMENT_DB_API", default=False)
 
-if SENTRY_DSN:
+if ENABLE_OTEL_TRACE or SENTRY_DSN:
     INSTALLED_APPS += ("bklogin.monitoring.tracing",)
 
 # ------------------------------------------ 蓝鲸通知中心配置 ------------------------------------------
