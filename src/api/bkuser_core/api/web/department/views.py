@@ -40,6 +40,7 @@ from bkuser_core.categories.models import ProfileCategory
 from bkuser_core.common.error_codes import error_codes
 from bkuser_core.departments.models import Department, DepartmentThroughModel
 from bkuser_core.departments.signals import post_department_create
+from bkuser_core.departments.validators import validate_parent_department_enabled
 from bkuser_core.profiles.constants import ProfileStatus
 from bkuser_core.profiles.models import Profile
 
@@ -72,6 +73,9 @@ class DepartmentListCreateApi(generics.ListCreateAPIView):
             if settings.ENABLE_IAM:
                 Permission().allow_category_action(operator, IAMAction.MANAGE_DEPARTMENT, department)
 
+            validate_parent_department_enabled(
+                request, department, name=data["name"], category_id=category_id, operator=operator
+            )
             dept.update({"parent": department, "order": department.get_max_order_in_children() + 1})
         else:
             if settings.ENABLE_IAM:

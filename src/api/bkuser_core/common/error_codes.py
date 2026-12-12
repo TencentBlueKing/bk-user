@@ -173,6 +173,13 @@ error_codes.add_codes(
         ErrorCode("CANNOT_UPDATE_SETTING", _("无法更新配置")),
         # 组织架构相关
         ErrorCode("CANNOT_FIND_DEPARTMENT", _("找不到对应的部门")),
+        ErrorCode(
+            "PARENT_DEPARTMENT_DISABLED",
+            _(
+                "父组织“{parent_name}”（ID：{parent_id}，编码：{parent_code}）已禁用或删除，"
+                "不能在其下创建或恢复子组织，请确认父组织状态"
+            ),
+        ),
         ErrorCode("DEPARTMENT_NAME_CONFLICT", _("同一个部门下子部门命名冲突")),
         # 用户字段相关
         ErrorCode("FIELD_IS_NOT_EDITABLE", _("字段不能被编辑")),
