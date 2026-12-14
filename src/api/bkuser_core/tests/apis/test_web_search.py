@@ -235,27 +235,30 @@ def test_permission_denial_is_preserved(monkeypatch, method, search_method):
         getattr(SearchApi(), search_method)("search-operator", "ceshi", 20)
 
 
-@pytest.mark.parametrize("parameters,expected", [
-    ({}, 20), ({"max_items": 40}, 40), ({"page_size": 40}, 40),
-    ({"max_items": 2, "page_size": 40}, 2), ({"max_items": 500}, 100),
-    ({"page_size": 500}, 100), ({"max_items": 0}, 0),
-    ({"max_items": 0, "page_size": 40}, 0),
-])
-def test_limits_defaults_legacy_alias_and_precedence(make_profiles, parameters, expected):
-    """验证默认数量、旧参数兼容、统一参数优先级及零值和最大值边界。"""
+@pytest.mark.parametrize(
+    "parameters,expected",
+    [
+        ({}, 20),
+        ({"max_items": 40}, 40),
+        ({"max_items": 0}, 0),
+        ({"max_items": 500}, 100),
+        ({"page_size": 40}, 20),
+        ({"max_items": 2, "page_size": 40}, 2),
+    ],
+)
+def test_max_items_limits(make_profiles, parameters, expected):
+    """验证搜索数量边界，以及传入旧参数时的取值。"""
     make_profiles(110, display_name="ceshi")
     assert len(users(search(**parameters))) == expected
 
 
-@pytest.mark.parametrize("parameter,value", [
-    ("max_items", -1), ("page_size", -1), ("max_items", "invalid"), ("page_size", "invalid"),
-])
-def test_invalid_limits_return_validation_error(parameter, value):
+@pytest.mark.parametrize("value", [-1, "invalid"])
+def test_invalid_max_items_returns_validation_error(value):
     """非法数量参数沿用项目统一的业务校验错误响应。"""
-    response = search(**{parameter: value})
+    response = search(max_items=value)
     assert response.status_code == 200
     assert response.data["result"] is False
-    assert parameter in response.data["message"]
+    assert "max_items" in response.data["message"]
 
 
 def test_disabled_users_remain_searchable_and_response_shape_is_preserved(make_profiles):

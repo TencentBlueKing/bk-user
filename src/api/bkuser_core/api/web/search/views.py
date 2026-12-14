@@ -185,8 +185,7 @@ class SearchApi(generics.ListAPIView):
         slz.is_valid(raise_exception=True)
         data = slz.validated_data
 
-        # max_items 为统一参数；兼容旧页面使用的 page_size，显式 max_items 优先。
-        max_items = min(data.get("max_items", data.get("page_size", 20)), 100)
+        max_items = min(data["max_items"], 100)
         keyword = data["keyword"]
         if not keyword:
             return Response(data=[])
