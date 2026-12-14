@@ -96,10 +96,11 @@ def login_success_response(request, user_or_form, redirect_to, app_id):
     # secure = (settings.HTTP_SCHEMA == "https")
     bk_token, expire_time = get_bk_token(username)
     response = HttpResponseRedirect(redirect_to)
+    # 会话 Cookie 不设置到期属性；服务端票据仍使用 get_bk_token 中的有效期。
     response.set_cookie(
         BK_COOKIE_NAME,
         urllib.parse.quote_plus(bk_token),
-        expires=expire_time,
+        expires=None if settings.ENABLE_SESSION_TOKEN else expire_time,
         domain=settings.BK_COOKIE_DOMAIN,
         httponly=True,
         secure=secure,

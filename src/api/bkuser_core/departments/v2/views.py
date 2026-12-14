@@ -36,6 +36,7 @@ from bkuser_core.common.error_codes import error_codes
 from bkuser_core.departments.models import Department, DepartmentThroughModel
 from bkuser_core.departments.signals import post_department_create
 from bkuser_core.departments.v2 import serializers as local_serializers
+from bkuser_core.departments.validators import validate_parent_department_enabled
 from bkuser_core.profiles.models import Profile
 from bkuser_core.profiles.v2.serializers import ProfileMinimalSerializer, RapidProfileSerializer
 
@@ -200,6 +201,13 @@ class DepartmentViewSet(AdvancedModelViewSet, AdvancedListAPIView):
             max_order = max(max_order or [0])
         else:
             self.check_object_permissions(request, obj=serializer.validated_data.get("parent"))
+            validate_parent_department_enabled(
+                request,
+                serializer.validated_data["parent"],
+                name=validated_data["name"],
+                category_id=validated_data["category_id"],
+                operator=request.operator,
+            )
             max_order = serializer.validated_data["parent"].get_max_order_in_children()
 
         serializer.validated_data["order"] = max_order + 1
