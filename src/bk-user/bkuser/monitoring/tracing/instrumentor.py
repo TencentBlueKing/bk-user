@@ -49,7 +49,7 @@ class BKUserInstrumentor(BaseInstrumentor):
         logger.info("otel instructment: celery")
 
         if getattr(settings, "OTEL_INSTRUMENT_DB_API", False):
-            import pymysql
+            import pymysql  # noqa: PLC0415
 
             dbapi.wrap_connect(
                 __name__,

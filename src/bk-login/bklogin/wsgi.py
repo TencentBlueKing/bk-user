@@ -17,11 +17,18 @@
 import faulthandler
 import os
 
-from django.core.wsgi import get_wsgi_application
+import django
+from django.core.handlers.wsgi import WSGIHandler
+
+from bklogin.monitoring.tracing.otel import setup_by_settings
 
 # wsgi异常退出前打印异常信息
 faulthandler.enable()
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "bklogin.settings")
 
-application = get_wsgi_application()
+django.setup(set_prefix=False)
+# 必须在 WSGIHandler() 加载 middleware 之前完成 OTel 初始化，确保 DjangoInstrumentor 注入的中间件生效
+setup_by_settings()
+
+application = WSGIHandler()

@@ -11,22 +11,36 @@ import warningImg from '@/images/warning.svg';
 import I18n, { t } from '@/language/index';
 export * from './countryCode';
 
-export const copy = (value: string) => {
-  navigator.clipboard.writeText(value)
-    .then(() => {
-      Message({
-        message: t('复制成功'),
-        theme: 'success',
-        delay: 1500,
-      });
-    })
-    .catch(() => {
-      Message({
-        message: t('复制失败'),
-        theme: 'error',
-        delay: 1500,
-      });
+export const copy = async (value: string) => {
+  const notify = (success: boolean) => {
+    Message({
+      message: success ? t('复制成功') : t('复制失败'),
+      theme: success ? 'success' : 'error',
+      delay: 1500,
     });
+  };
+  try {
+    await navigator.clipboard.writeText(value);
+    notify(true);
+    return;
+  } catch (_) {
+    // 非安全上下文（如 http 部署）没有 navigator.clipboard，降级到 execCommand
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = value;
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  let success = false;
+  try {
+    success = document.execCommand('copy');
+  } catch (_) {
+    success = false;
+  } finally {
+    document.body.removeChild(textarea);
+  }
+  notify(success);
 };
 
 // file 转 base64

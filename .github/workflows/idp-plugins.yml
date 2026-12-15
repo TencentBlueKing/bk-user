@@ -17,11 +17,11 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.14"
       - name: Install a specific version of uv
         uses: astral-sh/setup-uv@v6
         with:
-          version: "0.7.19"
+          version: "0.13.7"
           cache-dependency-glob: "src/idp-plugins/uv.lock"
       - name: Install the project
         run: cd src/idp-plugins && export UV_PROJECT_ENVIRONMENT="${pythonLocation}" && uv sync --locked --all-extras --dev

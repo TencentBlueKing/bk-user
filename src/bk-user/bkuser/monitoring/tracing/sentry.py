@@ -22,21 +22,21 @@ from sentry_sdk.integrations import Integration
 
 def init_sentry_sdk(django_integrated: bool = True, redis_integrated: bool = False, celery_integrated: bool = False):
     """Register celery error events to sentry"""
-    from django.conf import settings
+    from django.conf import settings  # noqa: PLC0415
 
     integrations: List[Integration] = []
     if django_integrated:
-        from sentry_sdk.integrations.django import DjangoIntegration
+        from sentry_sdk.integrations.django import DjangoIntegration  # noqa: PLC0415
 
         integrations.append(DjangoIntegration())
 
     if redis_integrated:
-        from sentry_sdk.integrations.redis import RedisIntegration
+        from sentry_sdk.integrations.redis import RedisIntegration  # noqa: PLC0415
 
         integrations.append(RedisIntegration())
 
     if celery_integrated:
-        from sentry_sdk.integrations.celery import CeleryIntegration
+        from sentry_sdk.integrations.celery import CeleryIntegration  # noqa: PLC0415
 
         integrations.append(CeleryIntegration())
 

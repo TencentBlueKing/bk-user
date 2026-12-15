@@ -18,9 +18,9 @@
 import datetime
 import itertools
 from typing import Any, Dict, List
+from zoneinfo import ZoneInfo
 
 import pytest
-import pytz
 from bkuser.apps.data_source.constants import DataSourceTypeEnum
 from bkuser.apps.data_source.models import (
     DataSource,
@@ -1074,7 +1074,7 @@ class TestTenantUserBatchUpdateAccountExpiredAtApi:
         assert resp.status_code == status.HTTP_204_NO_CONTENT
 
         # 数据库里的时间是带有时区信息的，所以这里需要加上默认时区信息后再进行比对
-        account_expired_at_with_tz = pytz.timezone(settings.TIME_ZONE).localize(account_expired_at)
+        account_expired_at_with_tz = account_expired_at.replace(tzinfo=ZoneInfo(settings.TIME_ZONE))
         assert all(
             tenant_user.account_expired_at == account_expired_at_with_tz
             for tenant_user in TenantUser.objects.filter(id__in=user_ids)

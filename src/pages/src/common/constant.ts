@@ -20,3 +20,11 @@ export const ROLE: Record<string, RoleType> = {
   /** 普通用户 */
   NATURAL_USER: 'natural_user',
 };
+
+/** 认证源插件 id */
+export const IDP_PLUGIN = {
+  /** 账密认证源 */
+  LOCAL: 'local',
+  /** 企业微信 */
+  WECOM: 'wecom',
+} as const;

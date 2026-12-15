@@ -228,9 +228,9 @@ class DataSourceDepartmentRelation(MPTTModel, TimestampedModel):
     data_source = models.ForeignKey(DataSource, on_delete=models.DO_NOTHING, db_constraint=False)
 
     class Meta:
-        index_together = [
-            ("tree_id", "lft", "rght"),
-            ("parent_id", "tree_id", "lft"),
+        indexes = [
+            models.Index(fields=["tree_id", "lft", "rght"], name="ds_dept_rel_tree_lft_rght_idx"),
+            models.Index(fields=["parent", "tree_id", "lft"], name="ds_dept_rel_parent_tree_idx"),
         ]
 
 

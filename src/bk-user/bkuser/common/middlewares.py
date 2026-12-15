@@ -15,7 +15,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
-import pytz
 from django.utils import timezone
 
 from .local import local
@@ -48,7 +47,7 @@ class TimeZoneMiddleware:
     def __call__(self, request):
         # 如果时区非空，则激活当前时区。如果时区为空，则使用默认时区
         if request.user and request.user.is_authenticated and (tzname := request.user.get_property("time_zone")):
-            timezone.activate(pytz.timezone(tzname))
+            timezone.activate(tzname)
         else:
             timezone.deactivate()
 

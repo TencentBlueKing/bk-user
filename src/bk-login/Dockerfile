@@ -6,7 +6,7 @@ WORKDIR /
 RUN npm install
 RUN npm run build
 
-FROM mirrors.tencent.com/blueking/python:3.11.14-ts4
+FROM mirrors.tencent.com/blueking/python:3.14-tencentos4
 USER root
 
 RUN mkdir ~/.pip &&  printf '[global]\nindex-url = https://mirrors.tencent.com/pypi/simple/' > ~/.pip/pip.conf
@@ -16,13 +16,13 @@ RUN dnf install -y mysql-devel gettext
 ENV LC_ALL=C.UTF-8 \
     LANG=C.UTF-8
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /uvx /bin/
 
 WORKDIR /app
 COPY src/bk-login/pyproject.toml /app
 COPY src/bk-login/uv.lock /app
 
-RUN export UV_PROJECT_ENVIRONMENT=/usr/local/ && uv sync --locked --no-cache
+RUN export UV_PROJECT_ENVIRONMENT=/usr/local/ && uv sync --locked --no-dev --no-cache
 
 COPY src/bk-login/bklogin /app/bklogin
 COPY src/bk-login/bin /app/bin
