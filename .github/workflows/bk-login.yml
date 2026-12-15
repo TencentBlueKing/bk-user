@@ -19,14 +19,14 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.14"
       - name: create idp plugin symbolic link
         run: |
           ln -s $(pwd)/src/idp-plugins/idp_plugins $(pwd)/src/bk-login/bklogin
       - name: Install a specific version of uv
         uses: astral-sh/setup-uv@v6
         with:
-          version: "0.7.19"
+          version: "0.13.7"
           enable-cache: true
           cache-dependency-glob: "src/bk-login/uv.lock"
       - name: Install the project
@@ -59,14 +59,14 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.14"
       - name: create idp plugin symbolic link
         run: |
           ln -s $(pwd)/src/idp-plugins/idp_plugins $(pwd)/src/bk-login/bklogin
       - name: Install a specific version of uv
         uses: astral-sh/setup-uv@v6
         with:
-          version: "0.7.19"
+          version: "0.13.7"
           enable-cache: true
           cache-dependency-glob: "src/bk-login/uv.lock"
       - name: Install the project

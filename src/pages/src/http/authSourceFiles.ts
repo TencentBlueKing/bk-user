@@ -29,7 +29,7 @@ export const postIdps = (params: NewIdpsParams) => http.post<ResponseData<IdpCre
 /**
  * 认证源详情（GET /idps/{id}/，所有插件统一返回 IdpRetrieveOutputSLZ 结构）
  */
-export const getIdpsDetails = (id: string) => http.get<ResponseData<IdpDetail>>(`/api/v3/web/idps/${id}/`);
+export const getIdpsDetails = (id: string, config?: { globalError?: boolean }) => http.get<ResponseData<IdpDetail>>(`/api/v3/web/idps/${id}/`, {}, config);
 
 /**
  * 更新认证源部分字段(local)（204 无响应体）

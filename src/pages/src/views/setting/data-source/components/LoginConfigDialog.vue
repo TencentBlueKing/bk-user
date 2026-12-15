@@ -13,11 +13,10 @@
         <span class="login-config-subtitle">{{ dataSourceName }}</span>
       </div>
     </template>
-    <div class="login-config-body" :class="{ 'is-loading': isLoading }" v-bkloading="{ isLoading }">
+    <div class="login-config-body" :class="{ 'is-loading': isLoading }" v-bkloading="{ loading: isLoading }">
       <QuickLoginConfig
         ref="loginConfigRef"
         :data-source-id="props.dataSourceId"
-        :data-source-name="props.dataSourceName"
         :is-local="props.isLocal"
         :enable-remove="true"
         layout="dialog"
@@ -53,15 +52,15 @@ interface IProps {
   dataSourceId: number;
   /** 数据源名称（弹窗副标题、匹配卡片标题） */
   dataSourceName: string;
-  /** 仅本地数据源可勾选账密登录 */
+  /** 仅本地数据源可选择账密登录 */
   isLocal: boolean;
 }
 
 const props = defineProps<IProps>();
 const emit = defineEmits<{
   'update:isShow': [value: boolean];
-  /** 保存成功，父级据此刷新登录方式标签 */
-  success: [];
+  /** 保存成功，父级据此乐观展示登录方式标签并刷新 */
+  success: [plugins: { id: string; name: string }[]];
 }>();
 const editLeaveBefore = inject<() => Promise<boolean>>('editLeaveBefore');
 
@@ -72,8 +71,8 @@ const loginConfigRef = ref<InstanceType<typeof QuickLoginConfig>>();
 const handleConfirm = async () => {
   btnLoading.value = true;
   try {
-    await loginConfigRef.value?.save();
-    emit('success');
+    if (!await loginConfigRef.value?.save()) return;
+    emit('success', [...(loginConfigRef.value?.savedPlugins ?? [])]);
     emit('update:isShow', false);
   } catch (error) {
     console.error(error);
@@ -136,6 +135,8 @@ const handleClosed = () => {
 }
 
 .login-config-footer {
-  text-align: right;
+  display: flex;
+  justify-content: flex-end;
+  column-gap: 8px;
 }
 </style>

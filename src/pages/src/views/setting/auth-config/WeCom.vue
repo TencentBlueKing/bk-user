@@ -83,6 +83,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import DataSourceMatchCard from './DataSourceMatchCard.vue';
 import EffectiveScopeEditor from './EffectiveScopeEditor.vue';
 
+import { IDP_PLUGIN } from '@/common/constant';
 import Row from '@/components/layouts/ItemRow.vue';
 import passwordInput from '@/components/passwordInput.vue';
 import { useCustomPlugin, useDataSourceMatch, useValidate } from '@/hooks';
@@ -107,7 +108,7 @@ const scopedIds = ref<number[]>([]);
 const formData = ref({
   name: '',
   status: 'enabled',
-  plugin_id: 'wecom',
+  plugin_id: IDP_PLUGIN.WECOM,
   plugin_config: {
     corp_id: '',
     agent_id: '',

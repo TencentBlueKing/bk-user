@@ -2,7 +2,14 @@
   <div class="match-card">
     <div v-if="showHeader" class="match-card-header">
       <span class="match-card-title">{{ dataSourceName }}</span>
-      <i class="user-icon icon-del match-card-close" @click="emit('remove', dataSourceId)" />
+      <span
+        v-if="!removable"
+        v-bk-tooltips="{ content: $t('不允许移除：该认证源只剩当前数据源，移除后将没有可用的数据源'), placement: 'top' }"
+        class="match-card-close is-disabled"
+      >
+        <i class="user-icon icon-del" />
+      </span>
+      <i v-else class="user-icon icon-del match-card-close" @click="emit('remove', dataSourceId)" />
     </div>
     <div class="match-card-body">
       <slot name="label"></slot>
@@ -66,11 +73,14 @@ interface IProps {
   fieldOptions: { key: number; name: string; type: string }[];
   /** 是否显示卡片头部（标题+删除），仅认证源编辑侧栏需要 */
   showHeader?: boolean;
+  /** 是否允许移除该认证源，生效范围只剩当前数据源时置为 false */
+  removable?: boolean;
 }
 
 withDefaults(defineProps<IProps>(), {
   ruleIndex: 0,
   showHeader: false,
+  removable: true,
 });
 const emit = defineEmits<{
   remove: [id: number];
@@ -115,6 +125,15 @@ const rulesData = {
 
       &:hover {
         color: #63656E;
+      }
+
+      &.is-disabled {
+        cursor: not-allowed;
+        opacity: 0.4;
+
+        &:hover {
+          color: #979BA5;
+        }
       }
     }
   }

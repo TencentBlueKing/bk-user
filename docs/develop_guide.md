@@ -13,7 +13,7 @@ bk-user
 
 ## 前置准备
 
-在开始开发前，请确保您使用的 python 版本为 3.11（下面文档以 3.11.2 举例，推荐使用 `uv` 来管理您本地的 Python 版本）：
+在开始开发前，请确保您使用的 python 版本为 3.14（推荐使用 `uv` 来管理您本地的 Python 版本）：
 
 ``` bash
 # 安装 uv（如果尚未安装）
@@ -24,7 +24,7 @@ pip install uv
 ```
 
 ``` bash
-uv python install 3.11.2
+uv python install 3.14
 ```
 
 此外，您还需要为整个项目安装并初始化 `pre-commit`：

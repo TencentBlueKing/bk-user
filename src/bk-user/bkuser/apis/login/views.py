@@ -179,7 +179,7 @@ class IdpListApi(LoginApiAccessControlMixin, generics.ListAPIView):
             .values_list("idp_id", flat=True)
             .distinct()
         )
-        return {"idp_data_source_type_map": {idp_id: DataSourceTypeEnum.REAL for idp_id in idps_with_real_relation}}
+        return {"idp_data_source_type_map": dict.fromkeys(idps_with_real_relation, DataSourceTypeEnum.REAL)}
 
     def get_queryset(self):
         tenant_id = self.kwargs["tenant_id"]

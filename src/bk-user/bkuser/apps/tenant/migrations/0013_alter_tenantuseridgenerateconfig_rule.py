@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("tenant", "0011_set_email_field_required"),
+        ("tenant", "0012_rename_virtualuser_relation_indexes"),
     ]
 
     operations = [

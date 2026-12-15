@@ -74,7 +74,7 @@ def is_kms_enabled() -> bool:
 def _load_kms_credentials(private_key: str) -> object:
     """Read, decrypt and parse credentials with sanitized errors for each stage."""
     try:
-        from bk_kms import CryptoBackendUnavailableError, CryptoError, decrypt
+        from bk_kms import CryptoBackendUnavailableError, CryptoError, decrypt  # noqa: PLC0415
     except ImportError:
         raise ImproperlyConfigured("KMS requires the bk-kms-sdk package") from None
 
