@@ -16,9 +16,10 @@
 # to the current version of the project delivered to anyone in the future.
 
 from typing import List, Tuple
+from unittest import mock
 
 import pytest
-from bkuser.apps.data_source.constants import DataSourceUsernameGenerateRule
+from bkuser.apps.data_source.constants import DataSourceUsernameGenerateRule, FieldMappingOperation
 from bkuser.apps.data_source.models import (
     DataSourceDepartment,
     DataSourceDepartmentRelation,
@@ -27,9 +28,13 @@ from bkuser.apps.data_source.models import (
     DataSourceUserLeaderRelation,
     DataSourceUsernameGenerateConfig,
 )
-from bkuser.apps.sync.constants import SyncTaskStatus
+from bkuser.apps.sync.constants import SyncTaskStatus, SyncTaskTrigger
+from bkuser.apps.sync.models import DataSourceSyncTask
 from bkuser.apps.sync.runners import DataSourceSyncTaskRunner
+from bkuser.plugins.general.plugin import GeneralDataSourcePlugin
 from bkuser.plugins.local.utils import gen_dept_code
+from bkuser.plugins.models import RawDataSourceUser
+from django.utils import timezone
 from openpyxl.workbook import Workbook
 
 pytestmark = pytest.mark.django_db
@@ -188,6 +193,25 @@ class TestDataSourceSyncRunnerExcludeConflictUsers:
 
         task.refresh_from_db()
 
+    @staticmethod
+    def _run_with_raw_users(data_source, raw_users: List[RawDataSourceUser]) -> DataSourceSyncTask:
+        task = DataSourceSyncTask.objects.create(
+            data_source=data_source,
+            status=SyncTaskStatus.PENDING,
+            trigger=SyncTaskTrigger.MANUAL,
+            operator="admin",
+            start_at=timezone.now(),
+            extras={"overwrite": True, "incremental": False, "async_run": False},
+        )
+        with (
+            mock.patch.object(GeneralDataSourcePlugin, "fetch_departments", return_value=[]),
+            mock.patch.object(GeneralDataSourcePlugin, "fetch_users", return_value=raw_users),
+        ):
+            DataSourceSyncTaskRunner(task, {}).run()
+
+        task.refresh_from_db()
+        return task
+
     @pytest.mark.parametrize(
         ("incremental", "overwrite"),
         [
@@ -290,3 +314,85 @@ class TestDataSourceSyncRunnerExcludeConflictUsers:
         assert data_source_sync_task.status == SyncTaskStatus.SUCCESS
         assert not data_source_sync_task.has_warning
         assert DataSourceUser.objects.get(data_source=bare_local_data_source, code="zhangsan").phone == "13500000009"
+
+    def test_exclude_conflict_users_with_field_mapping(self, bare_general_data_source, bare_local_data_source_b):
+        """自定义 field_mapping 场景下，应按映射源字段而非硬编码 username 排除冲突用户"""
+        bare_general_data_source.field_mapping = [
+            {"source_field": "uid", "mapping_operation": FieldMappingOperation.DIRECT, "target_field": "username"},
+            {"source_field": "cn", "mapping_operation": FieldMappingOperation.DIRECT, "target_field": "full_name"},
+            {"source_field": "mail", "mapping_operation": FieldMappingOperation.DIRECT, "target_field": "email"},
+        ]
+        bare_general_data_source.save()
+
+        _create_data_source_user(bare_local_data_source_b, "zhangsan", "13500000001")
+        _create_data_source_user(bare_local_data_source_b, "lisi", "13500000002")
+
+        raw_users = [
+            # properties 中不包含 username 键，仅含映射源字段 uid，且与同租户其他数据源冲突 -> 应被排除
+            RawDataSourceUser(
+                code="u1",
+                properties={"uid": "zhangsan", "cn": "张三", "mail": "zhangsan@m.com"},
+                leaders=[],
+                departments=[],
+            ),
+            # 同时含 uid 与 username，冲突名在 uid -> 应被排除
+            RawDataSourceUser(
+                code="u2",
+                properties={"uid": "lisi", "username": "other", "cn": "李四", "mail": "lisi@m.com"},
+                leaders=[],
+                departments=[],
+            ),
+            # 同时含 uid 与 username，冲突名在未映射的 username 而非 uid -> 不应被误排除
+            RawDataSourceUser(
+                code="u3",
+                properties={"uid": "wangwu", "username": "zhangsan", "cn": "王五", "mail": "wangwu@m.com"},
+                leaders=[],
+                departments=[],
+            ),
+        ]
+
+        task = self._run_with_raw_users(bare_general_data_source, raw_users)
+        assert task.status == SyncTaskStatus.SUCCESS
+        assert task.has_warning
+        assert (
+            "skip 2 users whose username already exists in other data sources of the same tenant: zhangsan, lisi"
+            in task.logs
+        )
+        assert "1 users remain after excluding username conflict users" in task.logs
+        assert task.logs.count("field mapping") == 1
+
+        users = DataSourceUser.objects.filter(data_source=bare_general_data_source)
+        assert list(users.values_list("username", flat=True)) == ["wangwu"]
+
+    def test_exclude_conflict_users_with_field_mapping_and_affix(
+        self, bare_general_data_source, bare_local_data_source_b
+    ):
+        """自定义 field_mapping 结合用户名前后缀规则时，应按映射并转换后的用户名排除冲突"""
+        bare_general_data_source.field_mapping = [
+            {"source_field": "uid", "mapping_operation": FieldMappingOperation.DIRECT, "target_field": "username"},
+            {"source_field": "cn", "mapping_operation": FieldMappingOperation.DIRECT, "target_field": "full_name"},
+        ]
+        bare_general_data_source.save()
+        DataSourceUsernameGenerateConfig.objects.create(
+            data_source=bare_general_data_source,
+            rule=DataSourceUsernameGenerateRule.ADD_AFFIX,
+            prefix="ds1_",
+            suffix="",
+        )
+        _create_data_source_user(bare_local_data_source_b, "ds1_zhangsan", "13500000001")
+
+        raw_users = [
+            RawDataSourceUser(code="u1", properties={"uid": "zhangsan", "cn": "张三"}, leaders=[], departments=[]),
+            RawDataSourceUser(code="u2", properties={"uid": "lisi", "cn": "李四"}, leaders=[], departments=[]),
+        ]
+
+        task = self._run_with_raw_users(bare_general_data_source, raw_users)
+        assert task.status == SyncTaskStatus.SUCCESS
+        assert task.has_warning
+        assert (
+            "skip 1 users whose username already exists in other data sources of the same tenant: ds1_zhangsan"
+            in task.logs
+        )
+
+        users = DataSourceUser.objects.filter(data_source=bare_general_data_source)
+        assert list(users.values_list("username", flat=True)) == ["ds1_lisi"]

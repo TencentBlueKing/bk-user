@@ -145,8 +145,9 @@ class DataSourceSyncTaskRunner:
         if not raw_users:
             return raw_users
 
+        source_field = self._get_username_source_field()
         transformer = UsernameTransformer.load(self.data_source.id)
-        code_username_map = {user.code: transformer.to_stored(user.properties["username"]) for user in raw_users}
+        code_username_map = {user.code: transformer.to_stored(user.properties[source_field]) for user in raw_users}
 
         # 查询同租户下其他数据源中已存在的冲突用户名
         # Note: DB 中用户名忽略大小写
@@ -177,6 +178,18 @@ class DataSourceSyncTaskRunner:
         )
 
         return remaining_users
+
+    def _get_username_source_field(self) -> str:
+        """根据数据源字段映射配置，获取 username 对应的原始字段名"""
+        if self.data_source.is_local:
+            return "username"
+
+        for m in self.data_source.field_mapping:
+            if m.get("target_field") == "username":
+                return m["source_field"]
+
+        # 未配置字段时，默认按同名直接映射回退
+        return "username"
 
     def _validate_unique_fields(self, ctx: DataSourceSyncTaskContext):
         """对有唯一性要求的自定义字段的校验"""
