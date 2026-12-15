@@ -91,6 +91,7 @@ class MigrationPlanner:
         departments = self._plan_departments(data_source_map)
         users = self._plan_users(data_source_map, custom_fields)
         self._plan_user_relations(users, departments)
+        self._downgrade_violated_unique_fields(custom_fields, users)
 
         plan = MigrationPlan(
             tenant_id=self.options.tenant_id,
@@ -234,6 +235,29 @@ class MigrationPlanner:
             fields.append(self._build_custom_field(f, data_type))
 
         return fields
+
+    def _downgrade_violated_unique_fields(self, custom_fields: List[PlannedCustomField], users: List[PlannedUser]):
+        """v2 并未在所有入口都校验唯一性，存量数据可能已经重复；而 v3 同步 / 导入时，
+        唯一性字段在同一数据源内存在重复值（仅忽略 None，空字符串也参与比较）会导致整个任务失败，因此按非唯一字段迁移
+        """
+        for f in custom_fields:
+            if not f.unique:
+                continue
+
+            counter = Counter(
+                (u.data_source_id, str(u.extras[f.name])) for u in users if u.extras.get(f.name) is not None
+            )
+            duplicates = [f"{ds_id}:{f.name}={value!r}" for (ds_id, value), cnt in counter.items() if cnt > 1]
+            if not duplicates:
+                continue
+
+            f.unique = False
+            self.collector.warning(
+                "custom_field_unique_downgraded",
+                "唯一性自定义字段在同一目录内存在重复值（含多个用户为空值），将按非唯一字段迁移，"
+                + "否则 v3 的同步 / 导入会因唯一性校验失败",
+                f"{f.name}（{len(duplicates)} 个重复值，如 {', '.join(duplicates[:3])}）",
+            )
 
     def _build_custom_field(
         self, f: V2DynamicField, data_type: UserFieldDataType, display_name: str = ""

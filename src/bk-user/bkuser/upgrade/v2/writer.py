@@ -269,7 +269,7 @@ class MigrationWriter:
 
     def _upsert_custom_fields(self) -> None:
         for f in self.plan.custom_fields:
-            TenantUserCustomField.objects.get_or_create(
+            field, created = TenantUserCustomField.objects.get_or_create(
                 tenant_id=self.tenant_id,
                 name=f.name,
                 defaults={
@@ -282,6 +282,11 @@ class MigrationWriter:
                     "use_digit_option_id": f.use_digit_option_id,
                 },
             )
+            # 已存在的字段不覆盖，但存在重复值时必须取消唯一性，否则 v3 的同步 / 导入会失败
+            if not created and field.unique and not f.unique:
+                field.unique = False
+                field.save(update_fields=["unique", "updated_at"])
+                self._log(f"custom field {f.name} downgraded to non-unique")
 
     # ---------------------------------------- 部门 ----------------------------------------
 

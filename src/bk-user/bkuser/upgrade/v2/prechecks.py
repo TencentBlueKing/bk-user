@@ -35,7 +35,6 @@ def run_prechecks(plan: MigrationPlan, collector: IssueCollector) -> None:
     _check_tenant_user_ids(plan.users, collector)
     _check_emails(plan.users, data_source_map, collector)
     _check_passwords(plan.users, data_source_map, collector)
-    _check_unique_custom_fields(plan, collector)
 
 
 def _check_usernames(
@@ -141,19 +140,3 @@ def _check_passwords(
                 f"密码哈希算法不在 v3 支持范围 {sorted(algorithms)} 内，迁移后无法登录",
                 f"{u.username} ({algorithm})",
             )
-
-
-def _check_unique_custom_fields(plan: MigrationPlan, collector: IssueCollector):
-    """唯一性自定义字段在同一数据源内存在重复值时，v3 同步时的唯一性校验会失败"""
-    for f in plan.custom_fields:
-        if not f.unique:
-            continue
-
-        counter = Counter(
-            (u.data_source_id, str(u.extras.get(f.name))) for u in plan.users if u.extras.get(f.name) not in [None, ""]
-        )
-        for (ds_id, value), cnt in counter.items():
-            if cnt > 1:
-                collector.warning(
-                    "custom_field_unique_violated", "唯一性自定义字段存在重复值", f"{ds_id}:{f.name}={value}"
-                )
