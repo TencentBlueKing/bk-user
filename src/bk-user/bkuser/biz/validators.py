@@ -125,29 +125,23 @@ def validate_duplicate_tenant_name(name: str, tenant_id: str = "") -> str:
     return name
 
 
-def _convert_number_field_value(field: TenantUserCustomField, value: Any) -> int | float | str:
-    """校验并转换数字类型自定义字段值，空字符串原样保留"""
-    if value == "":
-        return ""
-
-    try:
-        num = float(value)
-        return int(num) if int(num) == num else num
-    except ValueError, TypeError:
-        raise ValidationError(_("字段 {} 的值 {} 不是合法数字").format(field.display_name, value))
-
-
 def validate_type_and_convert_field_data(field: TenantUserCustomField, value: Any) -> Any:  # noqa: C901
     """对自定义字段的值进行类型检查 & 做必要的类型转换"""
     # 字符串和数字类型空值统一归一化为 ""（必填性在后续检查）
-    if value is None and field.data_type in (UserFieldDataType.STRING, UserFieldDataType.NUMBER):
+    if value in (None, "") and field.data_type in (UserFieldDataType.STRING, UserFieldDataType.NUMBER):
         return ""
 
     opt_ids = [opt["id"] for opt in field.options]
 
     # 数字类型，转换成整型不丢精度就转，不行就浮点数
     if field.data_type == UserFieldDataType.NUMBER:
-        return _convert_number_field_value(field, value)
+        try:
+            value = float(value)  # type: ignore
+            value = int(value) if int(value) == value else value  # type: ignore
+        except ValueError, TypeError:
+            raise ValidationError(_("字段 {} 的值 {} 不是合法数字").format(field.display_name, value))
+
+        return value
 
     # 枚举类型，值（id）必须是字符串，且是可选项中的一个
     if field.data_type == UserFieldDataType.ENUM:
