@@ -76,21 +76,19 @@ def _validate_multi_enum_default(default: List[str], opt_ids: List[str]):
 
 def _validate_non_enum_default(data_type: str, default: Any, unique: bool) -> Any:
     """用户自定义字段：字符串 / 数字类型的 <默认值> 校验与归一化"""
-    if default is None:
+    # 未设置默认值，返回 ""
+    if default in (None, ""):
         return ""
+
+    if unique:
+        raise ValidationError(_("唯一性字段不支持设置默认值"))
 
     if data_type == UserFieldDataType.STRING:
         if not isinstance(default, str):
             raise ValidationError(_("字符串类型自定义字段 默认值 必须是字符串"))
-        if unique and default:
-            raise ValidationError(_("唯一性字段不支持设置默认值"))
         return default
 
     if data_type == UserFieldDataType.NUMBER:
-        if default == "":
-            return ""
-        if unique:
-            raise ValidationError(_("唯一性字段不支持设置默认值"))
         try:
             num = float(default)
             return int(num) if int(num) == num else num
