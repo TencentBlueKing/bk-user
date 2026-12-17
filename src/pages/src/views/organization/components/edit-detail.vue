@@ -243,7 +243,8 @@ const handleSubmit = async () => {
     isLoading.value = true;
     const { id, status, extras, departments, leaders, ...param } = formData;
     const extraData = {};
-    extras.map(item => extraData[item.name] = item.value || item.default);
+    // 用 ?? 避免数值 0 被误判为空而回退到 default
+    extras.map(item => extraData[item.name] = item.value ?? item.default);
     await updateTenantsUserDetail(id, { ...param, extras: extraData });
     emit('updateUsers', t('更新成功'));
   } catch (err) {

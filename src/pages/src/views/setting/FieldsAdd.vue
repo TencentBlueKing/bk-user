@@ -32,6 +32,7 @@
         <bk-input
           v-model="fieldsInfor.default"
           :maxlength="64"
+          :disabled="fieldsInfor.unique"
           @focus="handleChange"
         />
       </bk-form-item>
@@ -41,6 +42,7 @@
           v-model="fieldsInfor.default"
           :max="4294967296"
           :min="0"
+          :disabled="fieldsInfor.unique"
           @focus="handleChange"
         />
       </bk-form-item>
@@ -124,7 +126,8 @@
       <bk-checkbox
         :value="fieldsInfor.unique"
         :disabled="uniqueDisabled"
-        v-model="fieldsInfor.unique">
+        v-model="fieldsInfor.unique"
+        @change="handleUniqueChange">
         <span v-bk-tooltips="{ content: uniqueText }">{{ $t('唯一') }}</span>
       </bk-checkbox>
       <bk-checkbox
@@ -312,7 +315,8 @@ watch(() => fieldsInfor.data_type, (val) => {
   if (!props?.currentEditorData?.id) {
     if (val === 'multi_enum') {
       fieldsInfor.default = [0];
-    } else if (val === 'string') {
+    } else if (val === 'string' || fieldsInfor.unique) {
+      // 唯一字段不允许配置默认值，切换类型时保持默认值为空
       fieldsInfor.default = '';
     } else {
       fieldsInfor.default = 0;
@@ -330,6 +334,13 @@ watch(() => fieldsInfor.data_type, (val) => {
   deep: true,
   immediate: true,
 });
+
+// 唯一字段不允许配置默认值，勾选「唯一」时清空默认值
+const handleUniqueChange = () => {
+  if (fieldsInfor.unique) {
+    fieldsInfor.default = '';
+  }
+};
 
 watch(() => fieldsInfor.options.length, (val) => {
   if (state.defaultSelected === 'enum') {
