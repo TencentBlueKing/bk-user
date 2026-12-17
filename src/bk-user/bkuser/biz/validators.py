@@ -139,9 +139,9 @@ def _convert_number_field_value(field: TenantUserCustomField, value: Any) -> int
 
 def validate_type_and_convert_field_data(field: TenantUserCustomField, value: Any) -> Any:  # noqa: C901
     """对自定义字段的值进行类型检查 & 做必要的类型转换"""
-    if value is None:
-        # 字符串和数字类型空值统一归一化为 ""，其余类型保留 None（必填性在后续检查）
-        return "" if field.data_type in (UserFieldDataType.STRING, UserFieldDataType.NUMBER) else None
+    # 字符串和数字类型空值统一归一化为 ""（必填性在后续检查）
+    if value is None and field.data_type in (UserFieldDataType.STRING, UserFieldDataType.NUMBER):
+        return ""
 
     opt_ids = [opt["id"] for opt in field.options]
 

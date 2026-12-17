@@ -243,3 +243,30 @@ class TestValidateUserExtras:
 
         with pytest.raises(ValidationError, match="不满足唯一性要求"):
             validate_user_extras({"ext_num": 0}, custom_fields, data_source.id)
+
+    def test_enum_fields_reject_none(self, random_tenant, data_source):
+        TenantUserCustomField.objects.create(
+            tenant=random_tenant,
+            name="gender",
+            display_name="性别",
+            data_type=UserFieldDataType.ENUM,
+            required=False,
+            default="male",
+            options=[{"id": "male", "value": "男"}],
+        )
+        TenantUserCustomField.objects.create(
+            tenant=random_tenant,
+            name="hobbies",
+            display_name="爱好",
+            data_type=UserFieldDataType.MULTI_ENUM,
+            required=False,
+            default=["reading"],
+            options=[{"id": "reading", "value": "阅读"}],
+        )
+        custom_fields = TenantUserCustomField.objects.filter(tenant=random_tenant)
+
+        with pytest.raises(ValidationError, match="不是可选项之一"):
+            validate_user_extras({"gender": None, "hobbies": ["reading"]}, custom_fields, data_source.id)
+
+        with pytest.raises(ValidationError, match="必须是非空列表"):
+            validate_user_extras({"gender": "male", "hobbies": None}, custom_fields, data_source.id)
