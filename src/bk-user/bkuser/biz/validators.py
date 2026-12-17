@@ -130,6 +130,9 @@ def validate_type_and_convert_field_data(field: TenantUserCustomField, value: An
     # 字符串和数字类型空值统一归一化为 ""（必填性在后续检查）
     if value in (None, "") and field.data_type in (UserFieldDataType.STRING, UserFieldDataType.NUMBER):
         return ""
+    if value is None:
+        # 枚举类型原样返回
+        return None
 
     opt_ids = [opt["id"] for opt in field.options]
 
