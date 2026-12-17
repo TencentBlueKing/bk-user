@@ -676,6 +676,16 @@ class TenantUserBatchCreateInputSLZ(serializers.Serializer):
             many=True,
         ).is_valid(raise_exception=True)
 
+        # 检查同批次新增用户之间，唯一性自定义字段的非空值是否存在重复
+        for f in custom_fields:
+            if not f.unique:
+                continue
+            values = [u["extras"].get(f.name) for u in user_infos if u["extras"].get(f.name) not in (None, "")]
+            if duplicate_vals := [str(v) for v, cnt in collections.Counter(values).items() if cnt > 1]:
+                raise ValidationError(
+                    _("字段 {} 的值 {} 重复，不满足唯一性要求").format(f.display_name, ", ".join(duplicate_vals))
+                )
+
 
 class TenantUserBatchCreatePreviewInputSLZ(TenantUserBatchCreateInputSLZ): ...
 
@@ -816,6 +826,10 @@ class TenantUserCustomFieldBatchUpdateInputSLZ(serializers.Serializer):
         if field.unique:
             raise ValidationError(_("不能在批量操作中修改设置了唯一性的自定义字段 {}".format(field.display_name)))
 
-        attrs["value"][field_name] = validate_type_and_convert_field_data(field, attrs["value"][field_name])
+        value = validate_type_and_convert_field_data(field, attrs["value"][field_name])
+        if field.required and value in ("", None):
+            raise ValidationError(_("字段 {} 必须填值").format(field.display_name))
+
+        attrs["value"][field_name] = value
 
         return attrs

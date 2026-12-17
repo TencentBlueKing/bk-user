@@ -34,7 +34,6 @@ from bkuser.apps.sync.syncers import (
     DataSourceUserLeaderRelationSyncer,
     DataSourceUserSyncer,
 )
-from bkuser.apps.sync.validators import DataSourceUserExtrasUniqueValidator
 from bkuser.apps.tenant.constants import TenantStatus
 from bkuser.apps.tenant.models import Tenant
 from bkuser.plugins.base import get_plugin_cls
@@ -59,7 +58,6 @@ class DataSourceSyncTaskRunner:
             self._initial_plugin(ctx, self.plugin_init_extra_kwargs)
             self._sync_departments(ctx)
             self._sync_users(ctx)
-            self._validate_unique_fields(ctx)
             self._send_signal(ctx)
 
     def _need_skip_sync(self) -> bool:
@@ -190,10 +188,6 @@ class DataSourceSyncTaskRunner:
 
         # 未配置字段时，默认按同名直接映射回退
         return "username"
-
-    def _validate_unique_fields(self, ctx: DataSourceSyncTaskContext):
-        """对有唯一性要求的自定义字段的校验"""
-        DataSourceUserExtrasUniqueValidator(self.data_source, ctx.logger).validate()
 
     def _send_signal(self, ctx: DataSourceSyncTaskContext):
         """若符合准出条件，则发送数据源同步完成信号，触发后续流程

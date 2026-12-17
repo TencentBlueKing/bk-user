@@ -33,8 +33,8 @@ from bkuser.apps.sync.syncers import (
     DataSourceUserLeaderRelationSyncer,
     DataSourceUserSyncer,
 )
-from bkuser.apps.tenant.constants import TenantUserIdRuleEnum
-from bkuser.apps.tenant.models import TenantUserIDGenerateConfig
+from bkuser.apps.tenant.constants import TenantUserIdRuleEnum, UserFieldDataType
+from bkuser.apps.tenant.models import TenantUserCustomField, TenantUserIDGenerateConfig
 from bkuser.plugins.models import RawDataSourceDepartment, RawDataSourceUser
 
 pytestmark = pytest.mark.django_db
@@ -318,6 +318,41 @@ class TestSyncDataSourceUser:
             data_source_sync_task_ctx, full_local_data_source, raw_users, overwrite=True, incremental=False
         )
         assert DataSourceUser.objects.filter(data_source=full_local_data_source).count() == 0
+
+    def test_unique_custom_field_conflict_rollback(self, data_source_sync_task_ctx, bare_local_data_source):
+        TenantUserCustomField.objects.create(
+            tenant_id=bare_local_data_source.owner_tenant_id,
+            name="emp_no",
+            display_name="工号",
+            data_type=UserFieldDataType.STRING,
+            required=False,
+            unique=True,
+            default="",
+        )
+        DataSourceUser.objects.create(
+            data_source=bare_local_data_source,
+            code="user_a",
+            username="user_a",
+            full_name="用户A",
+            extras={"emp_no": "E001"},
+        )
+        conflict_user = RawDataSourceUser(
+            code="user_b",
+            properties={"username": "user_b", "full_name": "用户B", "emp_no": "E001"},
+            leaders=[],
+            departments=[],
+        )
+
+        with pytest.raises(ValueError, match="duplicate unique values found"):
+            DataSourceUserSyncer(
+                data_source_sync_task_ctx,
+                bare_local_data_source,
+                [conflict_user],
+                overwrite=True,
+                incremental=True,
+            ).sync()
+
+        assert not DataSourceUser.objects.filter(data_source=bare_local_data_source, code="user_b").exists()
 
     @staticmethod
     def _sync_data_source_departments(

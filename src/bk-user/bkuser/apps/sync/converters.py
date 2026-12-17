@@ -149,8 +149,7 @@ class DataSourceUserConverter:
 
             # 如果没有提供该字段，则使用默认值
             if not props.get(mapping[f.name]):
-                # 只有字符串类型需要进行必填校验，其他类型一定有默认值
-                if f.data_type == UserFieldDataType.STRING and f.required and not f.default:
+                if f.required and f.default in (None, ""):
                     raise ValueError(f"username: {username}, field {f.name} is required")
                 extras[f.name] = f.default
                 continue

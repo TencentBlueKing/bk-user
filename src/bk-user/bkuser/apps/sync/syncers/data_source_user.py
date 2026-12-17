@@ -33,6 +33,7 @@ from bkuser.apps.data_source.models import (
 from bkuser.apps.sync.constants import DataSourceSyncObjectType, SyncOperation
 from bkuser.apps.sync.contexts import DataSourceSyncTaskContext
 from bkuser.apps.sync.converters import DataSourceUserConverter
+from bkuser.apps.sync.validators import DataSourceUserExtrasUniqueValidator
 from bkuser.apps.tenant.utils import is_username_frozen
 from bkuser.plugins.models import RawDataSourceUser
 
@@ -105,6 +106,8 @@ class DataSourceUserSyncer:
                 batch_size=self.batch_size,
             )
             DataSourceUser.objects.bulk_create(waiting_create_users, batch_size=self.batch_size)
+            # 对变更后的全量用户做唯一性校验
+            DataSourceUserExtrasUniqueValidator(self.data_source, self.ctx.logger).validate()
 
         self.ctx.logger.info(f"delete {len(waiting_delete_users)} users")
         self.ctx.recorder.add(SyncOperation.DELETE, DataSourceSyncObjectType.USER, waiting_delete_users)

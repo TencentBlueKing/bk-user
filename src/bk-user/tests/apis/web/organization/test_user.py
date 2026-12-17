@@ -1027,6 +1027,27 @@ class TestTenantUserBatchCreateAndPreviewApi:
             assert resp.status_code == status.HTTP_400_BAD_REQUEST
             assert "指定的租户部门不存在" in resp.data["message"]
 
+    @pytest.mark.usefixtures("_init_tenant_users_depts")
+    def test_duplicate_unique_custom_field_in_same_batch(
+        self, api_client, random_tenant, random_tenant_custom_fields, full_local_data_source
+    ):
+        url = reverse("organization.tenant_user.batch_create", kwargs={"data_source_id": full_local_data_source.id})
+        company = TenantDepartment.objects.get(data_source_department__name="公司", tenant=random_tenant)
+        TenantUserCustomField.objects.filter(tenant=random_tenant, name=f"{random_tenant.id}_age").update(unique=True)
+
+        resp = api_client.post(
+            url,
+            data={
+                "user_infos": [
+                    "batch_u1, 用户1, u1@m.com, 0, 男, shenzhen, 阅读",
+                    "batch_u2, 用户2, u2@m.com, 0, 男, shanghai, 驾驶",
+                ],
+                "department_id": company.id,
+            },
+        )
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert "不满足唯一性要求" in resp.data["message"]
+
 
 class TestTenantUserBatchDeleteApi:
     """测试批量删除租户用户"""
@@ -1252,6 +1273,27 @@ class TestTenantUserBatchUpdateCustomFieldApi:
         )
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert "不能在批量操作中修改设置了唯一性的自定义字段" in resp.data["message"]
+
+    @pytest.mark.usefixtures("_init_tenant_users_depts")
+    def test_batch_update_required_number_field(self, api_client, random_tenant, full_local_data_source):
+        user_ids = list(
+            TenantUser.objects.filter(
+                tenant=random_tenant, data_source_user__code__in=["zhangsan", "lisi"]
+            ).values_list("id", flat=True)
+        )
+        field_name = f"{random_tenant.id}_age"
+        TenantUserCustomField.objects.filter(tenant=random_tenant, name=field_name).update(required=True, unique=False)
+        url = reverse(
+            "organization.tenant_user.custom_field.batch_update",
+            kwargs={"data_source_id": full_local_data_source.id},
+        )
+
+        resp = api_client.put(url, data={"user_ids": user_ids, "field_name": field_name, "value": {field_name: ""}})
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert "必须填值" in resp.data["message"]
+
+        resp = api_client.put(url, data={"user_ids": user_ids, "field_name": field_name, "value": {field_name: 0}})
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
 
     @pytest.mark.usefixtures("_init_tenant_users_depts")
     def test_batch_update_uneditable_custom_field(self, api_client, random_tenant, full_local_data_source):
