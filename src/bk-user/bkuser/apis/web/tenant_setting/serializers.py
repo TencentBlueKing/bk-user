@@ -76,8 +76,8 @@ def _validate_multi_enum_default(default: List[str], opt_ids: List[str]):
 
 def _validate_non_enum_default(data_type: str, default: Any, unique: bool) -> Any:
     """用户自定义字段：字符串 / 数字类型的 <默认值> 校验与归一化"""
-    # 未设置默认值，返回 ""
-    if default in (None, ""):
+    # 空值原样返回
+    if default == "":
         return ""
 
     if unique:
@@ -142,7 +142,7 @@ class TenantUserCustomFieldCreateInputSLZ(serializers.Serializer):
     personal_center_visible = serializers.BooleanField(help_text="是否在个人中心可见", default=False)
     personal_center_editable = serializers.BooleanField(help_text="是否在个人中心可编辑", default=False)
     manager_editable = serializers.BooleanField(help_text="租户管理员是否可重复编辑", default=True)
-    default = serializers.JSONField(help_text="默认值", required=False)
+    default = serializers.JSONField(help_text="默认值", required=False, default="")
     options = serializers.ListField(
         help_text="选项", required=False, child=OptionInputSLZ(help_text="枚举字段选项设置"), default=list
     )
@@ -214,7 +214,7 @@ def _validate_mapping(mapping: Dict, current_options: List[Dict], new_options: L
 
 class TenantUserCustomFieldUpdateInputSLZ(serializers.Serializer):
     display_name = serializers.CharField(help_text="展示用名称", max_length=128)
-    default = serializers.JSONField(help_text="默认值", required=False)
+    default = serializers.JSONField(help_text="默认值", required=False, default="")
     options = serializers.ListField(
         help_text="选项", required=False, child=OptionInputSLZ(help_text="枚举字段选项设置"), default=list
     )
