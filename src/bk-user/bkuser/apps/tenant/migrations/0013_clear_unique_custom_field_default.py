@@ -22,19 +22,23 @@ def forwards_func(apps, schema_editor):
     TenantUserCustomField = apps.get_model("tenant", "TenantUserCustomField")
     DataSourceUser = apps.get_model("data_source", "DataSourceUser")
 
-    # 1. 唯一性自定义字段不允许设置默认值，将存量配置统一重置为 ""
-    unique_number_fields = list(
-        TenantUserCustomField.objects.filter(unique=True, data_type="number").values_list("tenant_id", "name")
-    )
+    # 1. 记录存量 unique=True 自定义字段的非空默认值，随后统一重置为 ""
+    unique_fields_with_default = [
+        (tenant_id, name, default)
+        for tenant_id, name, default in TenantUserCustomField.objects.filter(unique=True).values_list(
+            "tenant_id", "name", "default"
+        )
+        if default not in (None, "")
+    ]
     TenantUserCustomField.objects.filter(unique=True).update(default="")
 
-    # 2. 清理唯一数值字段中历史默认回填的 0，统一置空为 ""
-    for tenant_id, field_name in unique_number_fields:
+    # 2. 清理唯一自定义字段（STRING / NUMBER）中与历史非空默认值一致的回填值，统一置空为 ""
+    for tenant_id, field_name, default_val in unique_fields_with_default:
         users = list(
             DataSourceUser.objects.filter(
                 data_source__owner_tenant_id=tenant_id,
-                **{f"extras__{field_name}": 0},
-            )
+                **{f"extras__{field_name}": default_val},
+            ).only("id", "extras")
         )
         for u in users:
             u.extras[field_name] = ""
