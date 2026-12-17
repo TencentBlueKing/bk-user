@@ -20,9 +20,26 @@ from django.db import migrations
 
 def forwards_func(apps, schema_editor):
     TenantUserCustomField = apps.get_model("tenant", "TenantUserCustomField")
+    DataSourceUser = apps.get_model("data_source", "DataSourceUser")
 
-    # 唯一性自定义字段不允许设置默认值，将存量配置统一重置为 ""
+    # 1. 唯一性自定义字段不允许设置默认值，将存量配置统一重置为 ""
+    unique_number_fields = list(
+        TenantUserCustomField.objects.filter(unique=True, data_type="number").values_list("tenant_id", "name")
+    )
     TenantUserCustomField.objects.filter(unique=True).update(default="")
+
+    # 2. 清理唯一数值字段中历史默认回填的 0，统一置空为 ""
+    for tenant_id, field_name in unique_number_fields:
+        users = list(
+            DataSourceUser.objects.filter(
+                data_source__owner_tenant_id=tenant_id,
+                **{f"extras__{field_name}": 0},
+            )
+        )
+        for u in users:
+            u.extras[field_name] = ""
+        if users:
+            DataSourceUser.objects.bulk_update(users, fields=["extras"], batch_size=500)
 
 
 class Migration(migrations.Migration):
