@@ -180,7 +180,7 @@ class TenantUserDisplayNameHandler:
     def _get_custom_field_values(user: TenantUser, custom_fields: List[str]) -> Dict[str, str]:
         """处理自定义字段"""
         return {
-            field: "-" if (val := user.data_source_user.extras.get(field)) in (None, "") == None else str(val)
+            field: "-" if (val := user.data_source_user.extras.get(field)) in (None, "") else str(val)
             for field in custom_fields
         }
 
