@@ -81,6 +81,17 @@ def _phone_country_code_to_iso_code(phone_country_code: str) -> str:
     return ""
 
 
+def _parse_position(extras: Dict[str, Any]) -> int:
+    """从 extras 中解析 v2 兼容的 position 整型值，空值或非数字回退为 0"""
+    val = extras.get("position")
+    if val in (None, ""):
+        return 0
+    try:
+        return int(val)
+    except ValueError, TypeError:
+        return 0
+
+
 class TenantUserListToUserInfosMixin(DefaultTenantMixin, DataSourceDomainMixin):
     """将 TenantUser 列表转换 对外的用户信息"""
 
@@ -258,7 +269,7 @@ class TenantUserListToUserInfosMixin(DefaultTenantMixin, DataSourceDomainMixin):
         if "extras" in fields:
             user_info["extras"] = extras
         if "position" in fields:
-            user_info["position"] = int(source_extras.get("position", 0))
+            user_info["position"] = _parse_position(source_extras)
 
     def _get_collaboration_extras(
         self,
@@ -741,7 +752,7 @@ class ProfileRetrieveApi(
             "status": TENANT_USER_STATUS_TO_PROFILE_STATUS_MAP.get(tenant_user.status, tenant_user.status),
             "enabled": True,
             "extras": extras,
-            "position": int(source_extras.get("position", 0)),
+            "position": _parse_position(source_extras),
             # 总是返回固定值
             "staff_status": "IN",
             "logo": "",
