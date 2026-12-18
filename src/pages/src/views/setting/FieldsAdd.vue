@@ -49,7 +49,7 @@
       <bk-loading
         :loading="enumLoading"
         class="enumerate-wrapper"
-        v-if="state.isShowEg || fieldsInfor.data_type.indexOf(CUSTOM_FIELD_DATA_TYPE.ENUM) !== -1">
+        v-if="state.isShowEg || isEnumDataType(fieldsInfor.data_type)">
         <bk-form-item style="margin-bottom: 10px;" :label="$t('枚举类型')" required>
           <bk-radio-group class="king-radio-group" v-model="fieldsInfor.data_type">
             <bk-radio
@@ -215,6 +215,7 @@
 import { bkTooltips as vBkTooltips } from 'bkui-vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
+import type { CustomFieldDataType } from '@/common/constant';
 import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
 import { useValidate } from '@/hooks';
 import { newCustomFields, putCustomFields } from '@/http';
@@ -238,7 +239,15 @@ const enumRef = ref();
 const fieldsInfor = reactive(JSON.parse(JSON.stringify({ ...props.currentEditorData })));
 const originalData = JSON.parse(JSON.stringify({ ...props.currentEditorData }));
 const isDisabled = ref(true);
-const state = reactive({
+interface FieldsState {
+  defaultSelected: CustomFieldDataType
+  isDeleteOption: boolean
+  nameError: string
+  isRepeatClick: boolean
+  isShowEg: boolean
+  btnLoading: boolean
+}
+const state = reactive<FieldsState>({
   defaultSelected: CUSTOM_FIELD_DATA_TYPE.STRING,
   isDeleteOption: true,
   nameError: '',
@@ -319,6 +328,9 @@ watch(() => fieldsInfor.data_type, (val) => {
     : t('该字段在不同用户信息里不能相同');
 
   if (!props?.currentEditorData?.id) {
+    if (isEnum) {
+      fieldsInfor.unique = false;
+    }
     if (val === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
       fieldsInfor.default = [0];
     } else if (val === CUSTOM_FIELD_DATA_TYPE.ENUM) {
@@ -371,7 +383,7 @@ const selectedType = (newType) => {
   if (newType === CUSTOM_FIELD_DATA_TYPE.ENUM) {
     state.isShowEg = true;
     // 如果选择了枚举值 type 设置为单选
-    if (fieldsInfor.data_type.indexOf(CUSTOM_FIELD_DATA_TYPE.ENUM) === -1) {
+    if (!isEnumDataType(fieldsInfor.data_type)) {
       fieldsInfor.data_type = CUSTOM_FIELD_DATA_TYPE.ENUM;
     }
   } else {

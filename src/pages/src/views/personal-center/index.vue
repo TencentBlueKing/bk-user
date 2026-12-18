@@ -499,7 +499,7 @@ type OperateExtrasCustomFields = (ExtrasCustomFields & {
   error?: boolean
 });
 
-type CurrentUserInfo = PersonalCenterUsersData & {
+type CurrentUserInfo = Omit<PersonalCenterUsersData, 'extras'> & {
   extras: OperateExtrasCustomFields[]
 };
 
@@ -543,7 +543,6 @@ const phoneUpdateRestriction = ref<phoneEditable>(phoneEditable.Verify);
 // 获取当前编辑框焦点
 const editExtra = (item: OperateExtrasCustomFields, index: number) => {
   item.isEdit = true;
-  setCustomFieldValue(item, item.value);
   nextTick(() => {
     const customInput = document.getElementsByClassName('custom-input')[index];
     const inputElement = customInput.getElementsByTagName('input')?.[0];

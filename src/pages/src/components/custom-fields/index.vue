@@ -44,7 +44,7 @@
 
 <script setup lang="ts">
 import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
-import type { CustomFieldFormItem } from '@/hooks';
+import type { CustomFieldFormItem } from '@/types/customField';
 
 interface Props {
   extras?: CustomFieldFormItem[]

@@ -1,6 +1,11 @@
-import type { CustomFieldDataType } from '@/common/constant';
 import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
-import type { PersonalCenterUsersData } from '@/http/types/personalCenterFiles';
+import type {
+  CustomFieldDefinition,
+  CustomFieldExtras,
+  CustomFieldPayloadItem,
+  CustomFieldValue,
+  CustomFieldValueItem,
+} from '@/types/customField';
 
 /** 自定义字段为空时的统一展示占位 */
 export const CUSTOM_FIELD_EMPTY_PLACEHOLDER = '--';
@@ -10,46 +15,6 @@ export interface ExtrasCustomFields extends CustomFieldDefinition {
   value: string | number | string[]
   /** 个人中心是否可编辑 */
   editable?: boolean
-}
-
-/** 自定义字段值支持的类型，注意 0 是有效值 */
-export type CustomFieldValue = string | number | string[] | null | undefined;
-
-/** 描述自定义字段值语义的最小字段结构 */
-export interface CustomFieldValueItem {
-  /** 字段类型 */
-  data_type: CustomFieldDataType
-  /** 字段当前值 */
-  value?: CustomFieldValue
-  /** 枚举选项 */
-  options?: {
-    id: string
-    value: string
-  }[]
-}
-
-/** 可生成提交 payload 的自定义字段项 */
-export interface CustomFieldPayloadItem extends CustomFieldValueItem {
-  /** 字段英文标识 */
-  name: string
-}
-
-/** 自定义字段定义公共结构（个人中心、字段设置接口通用） */
-export interface CustomFieldDefinition extends CustomFieldValueItem {
-  /** 字段 id */
-  id?: number
-  /** 字段英文标识 */
-  name: string
-  /** 字段展示名称 */
-  display_name: string
-  /** 是否必填 */
-  required?: boolean
-}
-
-/** 编辑用户表单使用的自定义字段项 */
-export interface CustomFieldFormItem extends CustomFieldDefinition {
-  /** 租户管理员是否可编辑 */
-  manager_editable?: boolean
 }
 
 /**
@@ -175,7 +140,7 @@ export const useCustomFields = () => {
    * @returns 带当前值的自定义字段列表
    */
   const resolveFields = <T extends CustomFieldDefinition>(
-    extras: PersonalCenterUsersData['extras'] = {},
+    extras: CustomFieldExtras = {},
     customFields: T[] = [],
   ): (T & { value: string | number | string[] })[] => {
     const entries = Object.entries(extras || {});

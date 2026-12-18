@@ -1,4 +1,5 @@
 import type { CustomFieldDataType } from '@/common/constant';
+import type { CustomFieldOption, CustomFieldValue } from '@/types/customField';
 
 /**
  * 新建用户自定义字段
@@ -124,12 +125,6 @@ export interface TenantItem {
   tenant_ids: string;
 }
 
-/** 字段选项 */
-export interface CustomFieldOption {
-  id: string;
-  value: string;
-}
-
 /** 租户字段设置项（内置字段与自定义字段共用） */
 export interface TenantSettingFieldItem {
   id: number;
@@ -138,7 +133,7 @@ export interface TenantSettingFieldItem {
   data_type: CustomFieldDataType;
   required: boolean;
   unique?: boolean;
-  default?: string | number | string[] | null;
+  default?: CustomFieldValue;
   options: CustomFieldOption[];
   builtin?: boolean;
   manager_editable?: boolean;
