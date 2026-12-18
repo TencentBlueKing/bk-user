@@ -82,3 +82,42 @@ class TestDataSourceUserExtrasUniqueValidator:
 
         with pytest.raises(ValueError, match="duplicate unique values found"):
             DataSourceUserExtrasUniqueValidator(random_ds, logger).validate()
+
+    def test_validate_allow_duplicate_empty_string_and_none(
+        self, random_tenant, random_ds, user_lisi, user_wangwu, logger
+    ):
+        TenantUserCustomField.objects.create(
+            tenant=random_tenant,
+            name="emp_no",
+            display_name="工号",
+            data_type=UserFieldDataType.STRING,
+            required=False,
+            unique=True,
+            default="",
+        )
+        TenantUserCustomField.objects.create(
+            tenant=random_tenant,
+            name="badge_id",
+            display_name="胸牌号",
+            data_type=UserFieldDataType.NUMBER,
+            required=False,
+            unique=True,
+            default="",
+        )
+        user_lisi.extras = {"emp_no": "", "badge_id": None}
+        user_lisi.save()
+        user_wangwu.extras = {"emp_no": "", "badge_id": None}
+        user_wangwu.save()
+
+        DataSourceUserExtrasUniqueValidator(random_ds, logger).validate()
+
+    def test_validate_reject_duplicate_zero_number(
+        self, random_tenant, random_ds, user_lisi, user_wangwu, logger, tenant_user_custom_field
+    ):
+        user_lisi.extras = {"age": 0}
+        user_lisi.save()
+        user_wangwu.extras = {"age": 0}
+        user_wangwu.save()
+
+        with pytest.raises(ValueError, match="duplicate unique values found"):
+            DataSourceUserExtrasUniqueValidator(random_ds, logger).validate()

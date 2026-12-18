@@ -127,9 +127,12 @@ def validate_duplicate_tenant_name(name: str, tenant_id: str = "") -> str:
 
 def validate_type_and_convert_field_data(field: TenantUserCustomField, value: Any) -> Any:  # noqa: C901
     """对自定义字段的值进行类型检查 & 做必要的类型转换"""
+    # 字符串和数字类型空值统一归一化为 ""（必填性在后续检查）
+    if value in (None, "") and field.data_type in (UserFieldDataType.STRING, UserFieldDataType.NUMBER):
+        return ""
     if value is None:
-        # 必填性在后续进行检查，这里直接跳过即可
-        return value
+        # 枚举类型原样返回
+        return None
 
     opt_ids = [opt["id"] for opt in field.options]
 
@@ -138,7 +141,7 @@ def validate_type_and_convert_field_data(field: TenantUserCustomField, value: An
         try:
             value = float(value)  # type: ignore
             value = int(value) if int(value) == value else value  # type: ignore
-        except ValueError:
+        except ValueError, TypeError:
             raise ValidationError(_("字段 {} 的值 {} 不是合法数字").format(field.display_name, value))
 
         return value
@@ -177,10 +180,10 @@ def _validate_unique_and_required(
     field: TenantUserCustomField, data_source_id: int, data_source_user_id: int | None, value: Any
 ) -> Any:
     """对自定义字段的值进行唯一性检查 & 必填性检查"""
-    if field.required and value in ["", None]:
+    if field.required and value in ("", None):
         raise ValidationError(_("字段 {} 必须填值").format(field.display_name))
 
-    if field.unique:
+    if field.unique and value not in ("", None):
         # 唯一性检查，由于添加 / 修改用户一般不会有并发操作，因此这里没有对并发的情况进行预防
         queryset = DataSourceUser.objects.filter(data_source_id=data_source_id, **{f"extras__{field.name}": value})
         if data_source_user_id:

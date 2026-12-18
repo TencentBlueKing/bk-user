@@ -16,7 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 import logging
 from collections import Counter
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from django.utils.translation import gettext_lazy as _
 from pydantic import ValidationError as PDValidationError
@@ -74,6 +74,30 @@ def _validate_multi_enum_default(default: List[str], opt_ids: List[str]):
         raise ValidationError(_("多选枚举默认值 {} 不是可选值 {} 的子集").format(default, opt_ids))
 
 
+def _validate_non_enum_default(data_type: str, default: Any, unique: bool) -> Any:
+    """用户自定义字段：字符串 / 数字类型的 <默认值> 校验与归一化"""
+    # 空值原样返回
+    if default == "":
+        return ""
+
+    if unique:
+        raise ValidationError(_("唯一性字段不支持设置默认值"))
+
+    if data_type == UserFieldDataType.STRING:
+        if not isinstance(default, str):
+            raise ValidationError(_("字符串类型自定义字段 默认值 必须是字符串"))
+        return default
+
+    if data_type == UserFieldDataType.NUMBER:
+        try:
+            num = float(default)
+            return int(num) if int(num) == num else num
+        except ValueError, TypeError:
+            raise ValidationError(_("数字类型自定义字段 默认值 {} 不是合法数字").format(default))
+
+    return default
+
+
 class BuiltinFieldOutputSLZ(serializers.Serializer):
     id = serializers.IntegerField(help_text="字段 ID", read_only=True)
     name = serializers.CharField(help_text="英文标识")
@@ -118,7 +142,7 @@ class TenantUserCustomFieldCreateInputSLZ(serializers.Serializer):
     personal_center_visible = serializers.BooleanField(help_text="是否在个人中心可见", default=False)
     personal_center_editable = serializers.BooleanField(help_text="是否在个人中心可编辑", default=False)
     manager_editable = serializers.BooleanField(help_text="租户管理员是否可重复编辑", default=True)
-    default = serializers.JSONField(help_text="默认值", required=False)
+    default = serializers.JSONField(help_text="默认值", required=False, default="")
     options = serializers.ListField(
         help_text="选项", required=False, child=OptionInputSLZ(help_text="枚举字段选项设置"), default=list
     )
@@ -151,11 +175,6 @@ class TenantUserCustomFieldCreateInputSLZ(serializers.Serializer):
         if attrs["unique"] and data_type in [UserFieldDataType.ENUM, UserFieldDataType.MULTI_ENUM]:
             raise ValidationError(_("枚举类型字段不支持设置唯一性"))
 
-        if data_type == UserFieldDataType.NUMBER:
-            # 目前字段编辑，数字类型没有支持填写默认值，而模型默认是 ""
-            # 无法在后续流程中做类型转换，因此这里修改默认值为 0
-            attrs["default"] = 0
-
         opt_ids = [opt["id"] for opt in options]
         if data_type == UserFieldDataType.ENUM:
             _validate_options(options)
@@ -164,6 +183,9 @@ class TenantUserCustomFieldCreateInputSLZ(serializers.Serializer):
         elif data_type == UserFieldDataType.MULTI_ENUM:
             _validate_options(options)
             _validate_multi_enum_default(default, opt_ids)
+
+        else:
+            attrs["default"] = _validate_non_enum_default(data_type, default, attrs["unique"])
 
         if attrs["personal_center_editable"] and not attrs["personal_center_visible"]:
             raise ValidationError(_("设置为在个人中心可编辑的字段必须也设置可见"))
@@ -192,7 +214,7 @@ def _validate_mapping(mapping: Dict, current_options: List[Dict], new_options: L
 
 class TenantUserCustomFieldUpdateInputSLZ(serializers.Serializer):
     display_name = serializers.CharField(help_text="展示用名称", max_length=128)
-    default = serializers.JSONField(help_text="默认值", required=False)
+    default = serializers.JSONField(help_text="默认值", required=False, default="")
     options = serializers.ListField(
         help_text="选项", required=False, child=OptionInputSLZ(help_text="枚举字段选项设置"), default=list
     )
@@ -232,6 +254,7 @@ class TenantUserCustomFieldUpdateInputSLZ(serializers.Serializer):
         else:
             # 非枚举类型的，更新时候不需要字段迁移映射
             attrs["mapping"] = {}
+            attrs["default"] = _validate_non_enum_default(data_type, default, custom_field.unique)
 
         # NOTE: 对于历史迁移的数据，必须保证即使修改，选项 ID 也是可以转换回整数的（向前兼容）
         if custom_field.use_digit_option_id and options:

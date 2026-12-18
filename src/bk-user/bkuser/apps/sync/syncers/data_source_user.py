@@ -33,6 +33,7 @@ from bkuser.apps.data_source.models import (
 from bkuser.apps.sync.constants import DataSourceSyncObjectType, SyncOperation
 from bkuser.apps.sync.contexts import DataSourceSyncTaskContext
 from bkuser.apps.sync.converters import DataSourceUserConverter
+from bkuser.apps.sync.validators import DataSourceUserExtrasUniqueValidator
 from bkuser.apps.tenant.utils import is_username_frozen
 from bkuser.plugins.models import RawDataSourceUser
 
@@ -105,6 +106,12 @@ class DataSourceUserSyncer:
                 batch_size=self.batch_size,
             )
             DataSourceUser.objects.bulk_create(waiting_create_users, batch_size=self.batch_size)
+            # Q: 为什么在事务内（删/改/增之后）做唯一性校验，而不是在同步前先校验并剔除冲突用户？
+            # A: 1. 唯一性需基于删/改/增合并后的全量最终态判重（如旧用户删除后新用户复用其值、两用户互换值均合法），
+            #       放在同一事务内可直接查库判重，且校验失败时原子回滚，避免冲突用户残留阻塞后续同步；
+            #    2. 当多个用户的唯一字段发生冲突时，系统无法判断保留谁、剔除谁，局部剔除还会导致静默丢数据及关系缺失，
+            #       因此采取整批回滚并在日志中输出冲突详情，待数据修正后可重新同步
+            DataSourceUserExtrasUniqueValidator(self.data_source, self.ctx.logger).validate()
 
         self.ctx.logger.info(f"delete {len(waiting_delete_users)} users")
         self.ctx.recorder.add(SyncOperation.DELETE, DataSourceSyncObjectType.USER, waiting_delete_users)

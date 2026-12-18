@@ -20,6 +20,8 @@ from bkuser.apps.data_source.constants import FieldMappingOperation
 from bkuser.apps.data_source.data_models import DataSourceUserFieldMapping
 from bkuser.apps.sync.converters import DataSourceUserConverter
 from bkuser.apps.sync.loggers import TaskLogger
+from bkuser.apps.tenant.constants import UserFieldDataType
+from bkuser.apps.tenant.models import TenantUserCustomField
 from bkuser.plugins.models import RawDataSourceUser
 
 pytestmark = pytest.mark.django_db
@@ -254,3 +256,38 @@ class TestDataSourceUserConverter:
 
         with pytest.raises(ValueError, match="not subset of"):
             DataSourceUserConverter(bare_local_data_source, logger).convert(raw_zhangsan)
+
+    def test_convert_number_field_empty_and_zero(self, bare_local_data_source, logger):
+        TenantUserCustomField.objects.create(
+            tenant_id=bare_local_data_source.owner_tenant_id,
+            name="opt_num",
+            display_name="可选数字",
+            data_type=UserFieldDataType.NUMBER,
+            required=False,
+            unique=True,
+            default="",
+        )
+        TenantUserCustomField.objects.create(
+            tenant_id=bare_local_data_source.owner_tenant_id,
+            name="req_num",
+            display_name="必填数字",
+            data_type=UserFieldDataType.NUMBER,
+            required=True,
+            unique=True,
+            default="",
+        )
+
+        raw_missing_req = RawDataSourceUser(
+            code="u1", properties={"username": "u1", "full_name": "用户1"}, leaders=[], departments=[]
+        )
+        with pytest.raises(ValueError, match="field req_num is required"):
+            DataSourceUserConverter(bare_local_data_source, logger).convert(raw_missing_req)
+
+        raw_with_zero = RawDataSourceUser(
+            code="u2",
+            properties={"username": "u2", "full_name": "用户2", "opt_num": "", "req_num": "0"},
+            leaders=[],
+            departments=[],
+        )
+        u2 = DataSourceUserConverter(bare_local_data_source, logger).convert(raw_with_zero)
+        assert u2.extras == {"opt_num": "", "req_num": 0}

@@ -32,12 +32,13 @@ class DataSourceUserExtrasUniqueValidator:
         self.logger = logger
         self.has_duplicate_unique_value = False
 
-    def validate(self):
+    def validate(self) -> None:
         unique_custom_fields = TenantUserCustomField.objects.filter(
             tenant_id=self.data_source.owner_tenant_id, unique=True
         )
         if not unique_custom_fields.exists():
             self.logger.info(f"no unique custom fields found in tenant {self.data_source.owner_tenant_id}, skip...")
+            return
 
         user_extras_map = dict(
             DataSourceUser.objects.filter(data_source=self.data_source).values_list("username", "extras")
@@ -46,8 +47,8 @@ class DataSourceUserExtrasUniqueValidator:
             self.logger.info(f"checking unique custom field {f.display_name}({f.name})...")
             counter = defaultdict(list)
             for username, extras in user_extras_map.items():
-                # 空值是可以被允许的（非必填字段）
-                if f.name in extras and extras[f.name] is not None:
+                # 空值（None / ""）不参与唯一性校验
+                if f.name in extras and extras[f.name] not in (None, ""):
                     counter[extras[f.name]].append(username)
 
             for val, usernames in counter.items():

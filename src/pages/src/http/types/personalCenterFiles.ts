@@ -1,3 +1,6 @@
+import type { CustomFieldDataType } from '@/common/constant';
+import type { CustomFieldExtras, CustomFieldOption } from '@/types/customField';
+
 /**
  * 租户用户更新邮箱
  */
@@ -99,36 +102,31 @@ export interface PersonalCenterUsersData {
     username: string
     full_name: string
   }[]
-  extras?: Record<string, any>
+  extras?: CustomFieldExtras;
   language: string
   time_zone: string
 }
 
+/** 个人中心用户可见字段数据 */
 export interface PersonalCenterUserVisibleFieldsData {
   builtin_fields: {
     id: number
     name: string
     display_name: string
-    data_type: string
+    data_type: CustomFieldDataType
     required: boolean
     unique: boolean
     default: string
-    options: {
-      id: string
-      value: string
-    }[]
+    options: CustomFieldOption[]
   }[]
   custom_fields: {
     id: number
     name: string
     display_name: string
-    data_type: string
+    data_type: CustomFieldDataType
     required: boolean
     editable: boolean
-    options: {
-      id: string
-      value: string
-    }[]
+    options: CustomFieldOption[]
   }[]
 }
 

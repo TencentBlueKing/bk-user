@@ -1,3 +1,5 @@
+import type { CustomFieldExtras } from '@/types/customField';
+
 /**
  * 更新租户参数
  */
@@ -228,7 +230,7 @@ export interface TenantsUserDetailData {
   phone_country_code: string;
   account_expired_at: string;
   password_expired_at: string;
-  extras: Record<string, string>;
+  extras: CustomFieldExtras;
   logo: string;
   language: string;
   time_zone: string;
@@ -300,5 +302,5 @@ export interface BatchCreatePreviewItemData {
   email: string;
   phone: string;
   phone_country_code: string;
-  extras: Record<string, string>;
+  extras: CustomFieldExtras;
 }
