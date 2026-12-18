@@ -17,7 +17,7 @@
 
 import pytest
 from bkuser.apps.data_source.constants import DataSourceTypeEnum
-from bkuser.apps.data_source.models import DataSource, LocalDataSourceIdentityInfo
+from bkuser.apps.data_source.models import DataSource, DataSourceUser, LocalDataSourceIdentityInfo
 from bkuser.apps.data_source.name import gen_virtual_data_source_name
 from bkuser.apps.idp.models import IdpDataSourceRelation
 from bkuser.apps.tenant.constants import TenantStatus
@@ -32,6 +32,7 @@ from bkuser.biz.tenant import (
     BuiltinManagerInfo,
     TenantCreator,
     TenantInfo,
+    TenantUserDisplayNameHandler,
     VirtualUserInfo,
 )
 from bkuser.plugins.constants import DataSourcePluginEnum
@@ -163,3 +164,25 @@ class TestTenantCreator:
         assert idp.owner_tenant_id == "test-tenant"
         assert IdpDataSourceRelation.objects.filter(idp=idp, data_source=data_source).exists()
         assert idp.name == "Administrator"
+
+
+class TestTenantUserDisplayNameHandler:
+    def test_render_display_name_with_custom_field_empty_and_zero(self):
+        user = TenantUser(
+            id="u1",
+            data_source_user=DataSourceUser(
+                username="zhangsan",
+                full_name="张三",
+                extras={"none_field": None, "empty_field": "", "zero_field": 0},
+            ),
+        )
+        config = TenantUserDisplayNameExpressionConfig(
+            expression="{full_name}/{missing_field}/{none_field}/{empty_field}/{zero_field}",
+            fields={
+                "builtin": ["full_name"],
+                "custom": ["missing_field", "none_field", "empty_field", "zero_field"],
+                "extra": [],
+            },
+        )
+
+        assert TenantUserDisplayNameHandler.render_display_name(user, config) == "张三/-/-/-/0"

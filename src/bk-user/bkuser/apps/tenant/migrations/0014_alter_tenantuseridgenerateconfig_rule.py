@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("tenant", "0012_rename_virtualuser_relation_indexes"),
+        ("tenant", "0013_clear_unique_custom_field_default"),
     ]
 
     operations = [

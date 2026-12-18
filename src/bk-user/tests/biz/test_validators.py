@@ -17,9 +17,15 @@
 import datetime
 
 import pytest
-from bkuser.apps.data_source.models import DataSourceUserDeprecatedPasswordRecord, LocalDataSourceIdentityInfo
-from bkuser.apps.tenant.models import TenantUser
-from bkuser.biz.validators import validate_logo, validate_user_new_password
+from bkuser.apps.data_source.models import (
+    DataSource,
+    DataSourceUser,
+    DataSourceUserDeprecatedPasswordRecord,
+    LocalDataSourceIdentityInfo,
+)
+from bkuser.apps.tenant.constants import UserFieldDataType
+from bkuser.apps.tenant.models import TenantUser, TenantUserCustomField
+from bkuser.biz.validators import validate_logo, validate_user_extras, validate_user_new_password
 from bkuser.common.constants import PERMANENT_TIME
 from bkuser.common.hashers import make_password
 from bkuser.common.passwd import PasswordGenerator
@@ -157,3 +163,109 @@ class TestValidateLogo:
             validate_logo(logo_data)
 
         assert "Logo 文件只能为 png 或 jpg 格式" in str(error.value)
+
+
+class TestValidateUserExtras:
+    @pytest.fixture
+    def data_source(self, random_tenant) -> DataSource:
+        ds, _ = DataSource.objects.get_or_create(
+            owner_tenant_id=random_tenant.id, plugin_id=DataSourcePluginEnum.LOCAL
+        )
+        return ds
+
+    def test_unique_allows_duplicate_empty_values(self, random_tenant, data_source):
+        TenantUserCustomField.objects.create(
+            tenant=random_tenant,
+            name="nickname",
+            display_name="昵称",
+            data_type=UserFieldDataType.STRING,
+            required=False,
+            unique=True,
+            default="",
+        )
+        DataSourceUser.objects.create(
+            data_source=data_source, username="u1", full_name="用户1", extras={"nickname": ""}
+        )
+        DataSourceUser.objects.create(
+            data_source=data_source, username="u2", full_name="用户2", extras={"nickname": "alice"}
+        )
+        custom_fields = TenantUserCustomField.objects.filter(tenant=random_tenant)
+
+        # 非必填唯一字段：空值允许重复，且字符串 None 统一归一化为 ""
+        assert validate_user_extras({"nickname": ""}, custom_fields, data_source.id) == {"nickname": ""}
+        assert validate_user_extras({"nickname": None}, custom_fields, data_source.id) == {"nickname": ""}
+
+        # 非空值重复仍拦截
+        with pytest.raises(ValidationError, match="不满足唯一性要求"):
+            validate_user_extras({"nickname": "alice"}, custom_fields, data_source.id)
+
+    def test_required_and_unique_forbids_empty_and_duplicate(self, random_tenant, data_source):
+        TenantUserCustomField.objects.create(
+            tenant=random_tenant,
+            name="emp_no",
+            display_name="工号",
+            data_type=UserFieldDataType.STRING,
+            required=True,
+            unique=True,
+            default="",
+        )
+        existing_user = DataSourceUser.objects.create(
+            data_source=data_source, username="u1", full_name="用户1", extras={"emp_no": "E001"}
+        )
+        custom_fields = TenantUserCustomField.objects.filter(tenant=random_tenant)
+
+        with pytest.raises(ValidationError, match="必须填值"):
+            validate_user_extras({"emp_no": ""}, custom_fields, data_source.id)
+
+        with pytest.raises(ValidationError, match="不满足唯一性要求"):
+            validate_user_extras({"emp_no": "E001"}, custom_fields, data_source.id)
+
+        # 编辑自身保持原值允许通过
+        assert validate_user_extras({"emp_no": "E001"}, custom_fields, data_source.id, existing_user.id) == {
+            "emp_no": "E001"
+        }
+
+    def test_number_empty_and_zero_uniqueness(self, random_tenant, data_source):
+        TenantUserCustomField.objects.create(
+            tenant=random_tenant,
+            name="ext_num",
+            display_name="分机号",
+            data_type=UserFieldDataType.NUMBER,
+            required=False,
+            unique=True,
+            default="",
+        )
+        DataSourceUser.objects.create(data_source=data_source, username="u1", full_name="用户1", extras={"ext_num": 0})
+        custom_fields = TenantUserCustomField.objects.filter(tenant=random_tenant)
+
+        assert validate_user_extras({"ext_num": ""}, custom_fields, data_source.id) == {"ext_num": ""}
+        assert validate_user_extras({"ext_num": None}, custom_fields, data_source.id) == {"ext_num": ""}
+
+        with pytest.raises(ValidationError, match="不满足唯一性要求"):
+            validate_user_extras({"ext_num": 0}, custom_fields, data_source.id)
+
+    def test_optional_enum_fields_keep_none_compatibility(self, random_tenant, data_source):
+        TenantUserCustomField.objects.create(
+            tenant=random_tenant,
+            name="gender",
+            display_name="性别",
+            data_type=UserFieldDataType.ENUM,
+            required=False,
+            default="male",
+            options=[{"id": "male", "value": "男"}],
+        )
+        TenantUserCustomField.objects.create(
+            tenant=random_tenant,
+            name="hobbies",
+            display_name="爱好",
+            data_type=UserFieldDataType.MULTI_ENUM,
+            required=False,
+            default=["reading"],
+            options=[{"id": "reading", "value": "阅读"}],
+        )
+        custom_fields = TenantUserCustomField.objects.filter(tenant=random_tenant)
+
+        assert validate_user_extras({"gender": None, "hobbies": None}, custom_fields, data_source.id) == {
+            "gender": None,
+            "hobbies": None,
+        }

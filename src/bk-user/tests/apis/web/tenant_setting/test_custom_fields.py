@@ -17,6 +17,7 @@
 
 import pytest
 from bkuser.apps.tenant.constants import UserFieldDataType
+from bkuser.apps.tenant.models import TenantUserCustomField
 from django.urls import reverse
 from rest_framework import status
 
@@ -130,3 +131,60 @@ class TestCustomField:
         }
         resp = api_client.post(reverse("tenant_setting_custom_fields.create"), data=input_field)
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_number_and_unique_custom_field_default(self, api_client):
+        # 非唯一数值字段保留自定义默认值
+        resp = api_client.post(
+            reverse("tenant_setting_custom_fields.create"),
+            data={
+                "name": "num_with_val",
+                "display_name": "有默认值数字",
+                "data_type": UserFieldDataType.NUMBER,
+                "required": False,
+                "unique": False,
+                "default": 18,
+                "options": [],
+            },
+        )
+        assert resp.status_code == status.HTTP_201_CREATED
+        assert TenantUserCustomField.objects.get(name="num_with_val").default == 18
+
+        # 唯一数值字段允许空默认值（归一化为 ""），不允许设置非空默认值（含 0）
+        resp = api_client.post(
+            reverse("tenant_setting_custom_fields.create"),
+            data={
+                "name": "unique_num_zero",
+                "display_name": "唯一数字零",
+                "data_type": UserFieldDataType.NUMBER,
+                "required": False,
+                "unique": True,
+                "default": 0,
+                "options": [],
+            },
+        )
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert "唯一性字段不支持设置默认值" in resp.data["message"]
+
+        resp = api_client.post(
+            reverse("tenant_setting_custom_fields.create"),
+            data={
+                "name": "unique_num_empty",
+                "display_name": "唯一数字空",
+                "data_type": UserFieldDataType.NUMBER,
+                "required": False,
+                "unique": True,
+                "default": "",
+                "options": [],
+            },
+        )
+        assert resp.status_code == status.HTTP_201_CREATED
+        field = TenantUserCustomField.objects.get(name="unique_num_empty")
+        assert field.default == ""
+
+        # 更新唯一字段同样禁止设置非空默认值
+        resp = api_client.put(
+            reverse("tenant_setting_custom_fields.update_delete", kwargs={"id": field.id}),
+            data={"display_name": "唯一数字空", "default": 1, "options": []},
+        )
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert "唯一性字段不支持设置默认值" in resp.data["message"]

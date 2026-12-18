@@ -131,7 +131,7 @@ import DisplayName from '@/components/display-name.vue';
 import LocalDatePicker from '@/components/LocalDatePicker.vue';
 import PhoneInput from '@/components/phoneInput.vue';
 import UploadImg from '@/components/upload-img.vue';
-import { useValidate } from '@/hooks';
+import { useCustomFields, useValidate } from '@/hooks';
 import {
   getOptionalUsers,
   optionalDepartmentsList,
@@ -152,6 +152,7 @@ const props = defineProps({
 const emit = defineEmits(['handleCancelEdit', 'updateUsers']);
 
 const validate = useValidate();
+const { buildExtrasPayload } = useCustomFields();
 const formRef = ref();
 const departmentsList = ref([]);
 const leaderList = ref([]);
@@ -242,8 +243,8 @@ const handleSubmit = async () => {
     if (telError.value) return;
     isLoading.value = true;
     const { id, status, extras, departments, leaders, ...param } = formData;
-    const extraData = {};
-    extras.map(item => extraData[item.name] = item.value || item.default);
+    // 按字段类型规范化空值，避免枚举提交 ''/[] 触发后端校验失败
+    const extraData = buildExtrasPayload(extras);
     await updateTenantsUserDetail(id, { ...param, extras: extraData });
     emit('updateUsers', t('更新成功'));
   } catch (err) {

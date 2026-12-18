@@ -264,20 +264,20 @@
                 {{ item.display_name }}：</bk-overflow-title>
               <div class="value-edit custom-input">
                 <bk-overflow-title v-if="!item.isEdit" class="value" type="tips">
-                  {{ customFieldsMap(item) }}
+                  {{ getCustomFieldDisplay(item) }}
                 </bk-overflow-title>
                 <div v-else class="input-list w-[240px]">
                   <bk-input
-                    v-if="item.data_type === 'string'"
-                    :class="{ 'custom-error': item.error && !item.value }"
+                    v-if="item.data_type === CUSTOM_FIELD_DATA_TYPE.STRING"
+                    :class="{ 'custom-error': item.error && isCustomFieldEmpty(item) }"
                     v-model="item.value"
                     :maxlength="64"
                     @blur="customBlur(item)"
                     @input="handleInput(item)"
                   />
                   <bk-input
-                    v-else-if="item.data_type === 'number'"
-                    :class="{ 'custom-error': item.error && !item.value }"
+                    v-else-if="item.data_type === CUSTOM_FIELD_DATA_TYPE.NUMBER"
+                    :class="{ 'custom-error': item.error && isCustomFieldEmpty(item) }"
                     type="number"
                     v-model="item.value"
                     :max="4294967296"
@@ -287,10 +287,10 @@
                   />
                   <bk-select
                     v-else
-                    :class="{ 'custom-select': item.error && (item.value === '' || !item.value.length) }"
+                    :class="{ 'custom-select': item.error && isCustomFieldEmpty(item) }"
                     v-model="item.value"
-                    :clearable="item.data_type === 'multi_enum'"
-                    :multiple="item.data_type === 'multi_enum'"
+                    :clearable="item.data_type === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM"
+                    :multiple="item.data_type === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM"
                     @blur="customBlur(item)"
                     @change="changeSelect(item)"
                     @clear="clearSelect(item)">
@@ -301,7 +301,7 @@
                       :name="option.value">
                     </bk-option>
                   </bk-select>
-                  <span class="error-text" v-show="item.error && (!item.value || !item.value.length)">
+                  <span class="error-text" v-show="item.error && isCustomFieldEmpty(item)">
                     {{ $t('必填项') }}
                   </span>
                 </div>
@@ -455,13 +455,15 @@ import { emailEditable, OpenDialogSelect, OpenDialogType, phoneEditable  } from 
 import PhoneVerify from './PhoneVerify.vue';
 import WeChatBind from './social-media-account/wechat/WeChatBind.vue';
 
+import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
 import ChangePassword from '@/components/ChangePassword.vue';
 import EditBlock from '@/components/edit-block.vue';
 import FieldItem from '@/components/field-item.vue';
 import InfoCard from '@/components/InfoCard.vue';
 import phoneInput from '@/components/phoneInput.vue';
 import UploadImg from '@/components/upload-img.vue';
-import { ExtrasCustomFields, useCustomFields, useValidate } from '@/hooks';
+import type { ExtrasCustomFields } from '@/hooks';
+import { useCustomFields, useValidate } from '@/hooks';
 import {
   getCurrentNaturalUser,
   getPersonalCenterUserFeature,
@@ -479,10 +481,17 @@ import { CurrentNaturalUserData, PersonalCenterUsersData, WechatBindStatusData }
 import { t } from '@/language/index';
 import { platformConfig } from '@/store/platformConfig';
 import { useUser } from '@/store/user';
-import { customFieldsMap, formatConvert, handleSwitchLocale } from '@/utils';
+import { formatConvert, handleSwitchLocale } from '@/utils';
 
 const userStore = useUser();
 const validate = useValidate();
+const {
+  setValue: setCustomFieldValue,
+  isEmpty: isCustomFieldEmpty,
+  getDisplayValue: getCustomFieldDisplay,
+  getSubmitValue: getCustomFieldSubmit,
+  resolveFields,
+} = useCustomFields();
 const currentNaturalUser = ref<CurrentNaturalUserData>({} as CurrentNaturalUserData);
 
 type OperateExtrasCustomFields = (ExtrasCustomFields & {
@@ -490,7 +499,7 @@ type OperateExtrasCustomFields = (ExtrasCustomFields & {
   error?: boolean
 });
 
-type CurrentUserInfo = PersonalCenterUsersData & {
+type CurrentUserInfo = Omit<PersonalCenterUsersData, 'extras'> & {
   extras: OperateExtrasCustomFields[]
 };
 
@@ -534,9 +543,6 @@ const phoneUpdateRestriction = ref<phoneEditable>(phoneEditable.Verify);
 // 获取当前编辑框焦点
 const editExtra = (item: OperateExtrasCustomFields, index: number) => {
   item.isEdit = true;
-  if (item.data_type === 'multi_enum' && item.value === '') {
-    item.value = [];
-  }
   nextTick(() => {
     const customInput = document.getElementsByClassName('custom-input')[index];
     const inputElement = customInput.getElementsByTagName('input')?.[0];
@@ -550,7 +556,7 @@ const editExtra = (item: OperateExtrasCustomFields, index: number) => {
 };
 // 失焦校验
 const customBlur = (item: OperateExtrasCustomFields) => {
-  item.error = item.required && (item.value === '' || (item.data_type === 'multi_enum' && !item.value.length));
+  item.error = item.required && isCustomFieldEmpty(item);
 };
 
 const handleInput = (item: OperateExtrasCustomFields) => {
@@ -574,7 +580,7 @@ const changeCustomFields = async (item: OperateExtrasCustomFields) => {
     const params = {
       id: currentUserInfo.value.id,
       extras: {
-        [item.name]: item.value,
+        [item.name]: getCustomFieldSubmit(item),
       },
     };
     await putPersonalCenterUserExtrasFields(params);
@@ -637,7 +643,7 @@ const handleTimezoneEdit = () => {
 
 // 取消自定义字段修改
 const cancelCustomFields = (item: OperateExtrasCustomFields, index: number) => {
-  item.value = extrasList.value[index]?.value;
+  setCustomFieldValue(item, extrasList.value[index]?.value);
   item.isEdit = false;
   item.error = false;
 };
@@ -889,7 +895,7 @@ const getCurrentUser = async (id: string) => {
 
     currentUserInfo.value = {
       ...userRes.data,
-      extras: useCustomFields(userRes.data?.extras, fieldsRes.data.custom_fields),
+      extras: resolveFields(userRes.data?.extras, fieldsRes.data.custom_fields),
     };
     canChangePassword.value = featureRes.data.can_change_password;
     emailUpdateRestriction.value = featureRes.data.email_update_restriction as emailEditable;

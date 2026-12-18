@@ -48,7 +48,7 @@
             <span v-else-if="item.field === 'departments'">
               {{ formatConvert(row.departments) }}
             </span>
-            <span v-else>{{ getTableValue(row, item) }}</span>
+            <span v-else>{{ getTableDisplayValue(row, item) }}</span>
           </template>
         </bk-table-column>
       </template>
@@ -85,7 +85,7 @@ import {
   getTenantOrganizationUsers,
 } from '@/http';
 import { t } from '@/language/index';
-import { formatConvert, getTableValue } from '@/utils';
+import { formatConvert } from '@/utils';
 
 const props = defineProps({
   userData: {
@@ -123,6 +123,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['searchUsers', 'changeUsers', 'updatePageLimit', 'updatePageCurrent', 'handleSettingChange']);
+const { getTableDisplayValue, resolveFields } = useCustomFields();
 
 const editLeaveBefore = inject('editLeaveBefore');
 
@@ -152,7 +153,7 @@ const handleClick = async (item: any) => {
     getFields(),
   ]);
   state.userInfo = userRes.data;
-  state.userInfo.extras = useCustomFields(state.userInfo?.extras, fieldsRes.data.custom_fields);
+  state.userInfo.extras = resolveFields(state.userInfo?.extras, fieldsRes.data.custom_fields);
   detailsConfig.title = t('用户详情');
   detailsConfig.isShow = true;
 };

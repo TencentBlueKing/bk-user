@@ -95,3 +95,15 @@ class TestDataSourceExporter:
             "lushi",
             "",
         ]
+
+    def test_export_number_field_none_and_zero(self, full_local_data_source, tenant_user_custom_fields):
+        users = list(DataSourceUser.objects.filter(data_source=full_local_data_source)[:2])
+        users[0].extras = {"age": None, "gender": "male", "region": ""}
+        users[0].save()
+        users[1].extras = {"age": 0, "gender": "male", "region": ""}
+        users[1].save()
+
+        wk = DataSourceUserExporter(full_local_data_source).export()
+        rows = list(wk["users"].iter_rows(min_row=3, max_row=4))
+        assert rows[0][6].value == ""
+        assert rows[1][6].value == "0"

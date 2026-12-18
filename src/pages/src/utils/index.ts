@@ -1,7 +1,6 @@
 import { Message } from 'bkui-vue';
 import Cookies from 'js-cookie';
 import moment from 'moment';
-import { ref } from 'vue';
 
 import abnormalImg from '@/images/abnormal.svg';
 import loadingImg from '@/images/loading.svg';
@@ -321,50 +320,6 @@ export const NOTIFICATION_METHODS = [
   { value: 'email', label: t('邮箱'), status: true },
   { value: 'sms', label: t('短信'), status: false },
 ];
-
-// 自定义字段转换
-export function customFieldsMap(item: any) {
-  const fields = ref('');
-
-  if (item.value === '') {
-    fields.value = '--';
-  } else if (item.data_type === 'enum') {
-    fields.value = item.options?.find(option => option.id === item.value)?.value || '';
-  } else if (item.data_type === 'multi_enum') {
-    fields.value = item.value
-      ?.map(key => item.options?.find(option => option.id === key)?.value)
-      .filter(Boolean)
-      .join(', ') || '';
-  } else {
-    fields.value = item.value;
-  }
-
-  return fields.value;
-}
-
-// 用户表格数据转换
-export function getTableValue(row: any, item: any) {
-  let val = '';
-
-  if (Object.keys(row).length !== 0) {
-    const fieldValue = row[item.field];
-
-    if (fieldValue === '') {
-      val = '--';
-    } else if (item.data_type === 'enum') {
-      val = item.options?.find(option => option.id === fieldValue)?.value || '';
-    } else if (item.data_type === 'multi_enum') {
-      val = fieldValue
-        ?.map(key => item.options?.find(option => option.id === key)?.value)
-        .filter(Boolean)
-        .join(', ') || '';
-    } else {
-      val = fieldValue;
-    }
-  }
-
-  return val;
-}
 
 // 数据源启用状态
 export const tenantStatus = {
