@@ -178,7 +178,7 @@ const addField = () => {
     data_type: 'string', // 字段类型
     required: false, // 是否必填
     builtin: false, // 是否内置字段
-    default: 0, // 默认值
+    default: '', // 默认值
     options: [
       { id: '', value: '' },
       { id: '', value: '' },

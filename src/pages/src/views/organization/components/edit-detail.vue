@@ -243,8 +243,11 @@ const handleSubmit = async () => {
     isLoading.value = true;
     const { id, status, extras, departments, leaders, ...param } = formData;
     const extraData = {};
-    // 用 ?? 避免数值 0 被误判为空而回退到 default
-    extras.map(item => extraData[item.name] = item.value ?? item.default);
+    // 清空自定义字段时不回退默认值，非枚举空值传空串，枚举空值传 null
+    extras.forEach((item) => {
+      const isEnum = item.data_type === 'enum' || item.data_type === 'multi_enum';
+      extraData[item.name] = item.value ?? (isEnum ? null : '');
+    });
     await updateTenantsUserDetail(id, { ...param, extras: extraData });
     emit('updateUsers', t('更新成功'));
   } catch (err) {

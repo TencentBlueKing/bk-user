@@ -325,18 +325,19 @@ export const NOTIFICATION_METHODS = [
 // 自定义字段转换
 export function customFieldsMap(item: any) {
   const fields = ref('');
+  const value = item.value;
 
-  if (item.value === '') {
+  if (value === '' || value === null || value === undefined) {
     fields.value = '--';
   } else if (item.data_type === 'enum') {
-    fields.value = item.options?.find(option => option.id === item.value)?.value || '';
+    fields.value = item.options?.find(option => option.id === value)?.value ?? '--';
   } else if (item.data_type === 'multi_enum') {
-    fields.value = item.value
+    fields.value = value
       ?.map(key => item.options?.find(option => option.id === key)?.value)
       .filter(Boolean)
-      .join(', ') || '';
+      .join(', ') || '--';
   } else {
-    fields.value = item.value;
+    fields.value = value;
   }
 
   return fields.value;
@@ -349,15 +350,15 @@ export function getTableValue(row: any, item: any) {
   if (Object.keys(row).length !== 0) {
     const fieldValue = row[item.field];
 
-    if (fieldValue === '') {
+    if (fieldValue === '' || fieldValue === null || fieldValue === undefined) {
       val = '--';
     } else if (item.data_type === 'enum') {
-      val = item.options?.find(option => option.id === fieldValue)?.value || '';
+      val = item.options?.find(option => option.id === fieldValue)?.value ?? '--';
     } else if (item.data_type === 'multi_enum') {
       val = fieldValue
         ?.map(key => item.options?.find(option => option.id === key)?.value)
         .filter(Boolean)
-        .join(', ') || '';
+        .join(', ') || '--';
     } else {
       val = fieldValue;
     }

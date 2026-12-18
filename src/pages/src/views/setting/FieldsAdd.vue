@@ -315,11 +315,11 @@ watch(() => fieldsInfor.data_type, (val) => {
   if (!props?.currentEditorData?.id) {
     if (val === 'multi_enum') {
       fieldsInfor.default = [0];
-    } else if (val === 'string' || fieldsInfor.unique) {
-      // 唯一字段不允许配置默认值，切换类型时保持默认值为空
-      fieldsInfor.default = '';
-    } else {
+    } else if (val === 'enum') {
       fieldsInfor.default = 0;
+    } else {
+      // 唯一字段不允许配置默认值，字符串/数值默认值置空
+      fieldsInfor.default = '';
     }
   } else {
     const defaultIndex = id => fieldsInfor.options.findIndex(item => item.id === id);
@@ -530,6 +530,10 @@ const submitInfor = async () => {
       ...(isEdit.value ? { id: fieldsInfor.id } : { name: fieldsInfor.name }),
       ...fieldsInfor,
     };
+    // 后端空默认值只认空串，避免提交 null/undefined
+    if (!isEnumType && (newFieldData.default === null || newFieldData.default === undefined)) {
+      newFieldData.default = '';
+    }
     newFieldData.options = [];
     if (isEnumType) {
       const defaultIndex = fieldsInfor.data_type === 'enum' ? [fieldsInfor.default] : fieldsInfor.default;

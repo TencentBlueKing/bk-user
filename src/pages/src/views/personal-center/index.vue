@@ -269,7 +269,7 @@
                 <div v-else class="input-list w-[240px]">
                   <bk-input
                     v-if="item.data_type === 'string'"
-                    :class="{ 'custom-error': item.error && !item.value }"
+                    :class="{ 'custom-error': item.error && isCustomFieldEmpty(item) }"
                     v-model="item.value"
                     :maxlength="64"
                     @blur="customBlur(item)"
@@ -277,7 +277,7 @@
                   />
                   <bk-input
                     v-else-if="item.data_type === 'number'"
-                    :class="{ 'custom-error': item.error && !item.value }"
+                    :class="{ 'custom-error': item.error && isCustomFieldEmpty(item) }"
                     type="number"
                     v-model="item.value"
                     :max="4294967296"
@@ -287,7 +287,7 @@
                   />
                   <bk-select
                     v-else
-                    :class="{ 'custom-select': item.error && (item.value === '' || !item.value.length) }"
+                    :class="{ 'custom-select': item.error && isCustomFieldEmpty(item) }"
                     v-model="item.value"
                     :clearable="item.data_type === 'multi_enum'"
                     :multiple="item.data_type === 'multi_enum'"
@@ -301,7 +301,7 @@
                       :name="option.value">
                     </bk-option>
                   </bk-select>
-                  <span class="error-text" v-show="item.error && (!item.value || !item.value.length)">
+                  <span class="error-text" v-show="item.error && isCustomFieldEmpty(item)">
                     {{ $t('必填项') }}
                   </span>
                 </div>
@@ -548,9 +548,17 @@ const editExtra = (item: OperateExtrasCustomFields, index: number) => {
     }
   });
 };
+// 自定义字段精确判空，避免把数值 0 判成空
+const isCustomFieldEmpty = (item: OperateExtrasCustomFields) => {
+  const { data_type: dataType, value } = item;
+  if (dataType === 'multi_enum') {
+    return Array.isArray(value) ? value.length === 0 : !value;
+  }
+  return value === '' || value === null || value === undefined;
+};
 // 失焦校验
 const customBlur = (item: OperateExtrasCustomFields) => {
-  item.error = item.required && (item.value === '' || (item.data_type === 'multi_enum' && !item.value.length));
+  item.error = item.required && isCustomFieldEmpty(item);
 };
 
 const handleInput = (item: OperateExtrasCustomFields) => {
