@@ -217,6 +217,12 @@ export interface OptionalUserItemData {
   organization_paths: string[];
 }
 
+/** 用户自定义字段值 */
+export type UserCustomFieldValue = string | number | string[] | null;
+
+/** 用户自定义字段值集合 */
+export type UserExtras = Record<string, UserCustomFieldValue>;
+
 /** 租户用户详情 */
 export interface TenantsUserDetailData {
   id: string;
@@ -228,7 +234,7 @@ export interface TenantsUserDetailData {
   phone_country_code: string;
   account_expired_at: string;
   password_expired_at: string;
-  extras: Record<string, string>;
+  extras: UserExtras;
   logo: string;
   language: string;
   time_zone: string;
@@ -300,5 +306,5 @@ export interface BatchCreatePreviewItemData {
   email: string;
   phone: string;
   phone_country_code: string;
-  extras: Record<string, string>;
+  extras: UserExtras;
 }

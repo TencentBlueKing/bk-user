@@ -462,7 +462,8 @@ import FieldItem from '@/components/field-item.vue';
 import InfoCard from '@/components/InfoCard.vue';
 import phoneInput from '@/components/phoneInput.vue';
 import UploadImg from '@/components/upload-img.vue';
-import { ExtrasCustomFields, useCustomFields, useValidate } from '@/hooks';
+import type { ExtrasCustomFields } from '@/hooks';
+import { useCustomFields, useValidate } from '@/hooks';
 import {
   getCurrentNaturalUser,
   getPersonalCenterUserFeature,

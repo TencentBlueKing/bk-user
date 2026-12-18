@@ -1,17 +1,19 @@
 import { defineStore } from 'pinia';
 
 import { getFields } from '@/http/settingFiles';
+import type { TenantSettingFieldItem } from '@/http/types/settingFiles';
 
 export const useFieldData = defineStore('useFieldData', {
   state: () => ({
-    data: [],
+    data: [] as TenantSettingFieldItem[],
     isPreviewLoading: false,
   }),
   actions: {
     async initFieldsData() {
       const res = await getFields();
-      const { builtin_fields, custom_fields } = res.data || {};
-      this.data = [...builtin_fields, ...custom_fields];
+      const builtinFields = res.data?.builtin_fields || [];
+      const customFields = res.data?.custom_fields || [];
+      this.data = [...builtinFields, ...customFields];
     },
   },
 });

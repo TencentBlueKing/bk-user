@@ -1,18 +1,15 @@
+import type { CustomFieldDataType } from '@/common/constant';
 import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
-import {
-  CustomFieldDataType,
-  PersonalCenterUsersData,
-  PersonalCenterUserVisibleFieldsData,
-} from '@/http/types/personalCenterFiles';
+import type { PersonalCenterUsersData } from '@/http/types/personalCenterFiles';
 
 /** 自定义字段为空时的统一展示占位 */
 export const CUSTOM_FIELD_EMPTY_PLACEHOLDER = '--';
 
-type CustomField = PersonalCenterUserVisibleFieldsData['custom_fields'][number];
-
 /** 带当前值的自定义字段项 */
-export interface ExtrasCustomFields extends CustomField {
+export interface ExtrasCustomFields extends CustomFieldDefinition {
   value: string | number | string[]
+  /** 个人中心是否可编辑 */
+  editable?: boolean
 }
 
 /** 自定义字段值支持的类型，注意 0 是有效值 */
@@ -35,6 +32,24 @@ export interface CustomFieldValueItem {
 export interface CustomFieldPayloadItem extends CustomFieldValueItem {
   /** 字段英文标识 */
   name: string
+}
+
+/** 自定义字段定义公共结构（个人中心、字段设置接口通用） */
+export interface CustomFieldDefinition extends CustomFieldValueItem {
+  /** 字段 id */
+  id?: number
+  /** 字段英文标识 */
+  name: string
+  /** 字段展示名称 */
+  display_name: string
+  /** 是否必填 */
+  required?: boolean
+}
+
+/** 编辑用户表单使用的自定义字段项 */
+export interface CustomFieldFormItem extends CustomFieldDefinition {
+  /** 租户管理员是否可编辑 */
+  manager_editable?: boolean
 }
 
 /**
@@ -81,7 +96,7 @@ export const useCustomFields = () => {
   const isEmpty = (item: CustomFieldValueItem) => {
     const { data_type: dataType, value } = item;
     if (dataType === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
-      return Array.isArray(value) ? value.length === 0 : !value;
+      return !Array.isArray(value) || value.length === 0;
     }
     return value === '' || value === null || value === undefined;
   };
@@ -95,11 +110,8 @@ export const useCustomFields = () => {
    */
   const getSubmitValue = (item: CustomFieldValueItem) => {
     const { data_type: dataType, value } = item;
-    if (dataType === CUSTOM_FIELD_DATA_TYPE.ENUM) {
+    if (dataType === CUSTOM_FIELD_DATA_TYPE.ENUM || dataType === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
       return isEmpty(item) ? null : value;
-    }
-    if (dataType === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
-      return !Array.isArray(value) || value.length === 0 ? null : value;
     }
     return value ?? '';
   };
@@ -112,7 +124,7 @@ export const useCustomFields = () => {
    */
   const getDisplayValue = (item: CustomFieldValueItem) => {
     const { data_type: dataType, value } = item;
-    if (value === '' || value === null || value === undefined) {
+    if (isEmpty(item)) {
       return CUSTOM_FIELD_EMPTY_PLACEHOLDER;
     }
     if (dataType === CUSTOM_FIELD_DATA_TYPE.ENUM) {
@@ -162,10 +174,10 @@ export const useCustomFields = () => {
    * @param customFields 接口返回的字段定义
    * @returns 带当前值的自定义字段列表
    */
-  const resolveFields = (
+  const resolveFields = <T extends CustomFieldDefinition>(
     extras: PersonalCenterUsersData['extras'] = {},
-    customFields: PersonalCenterUserVisibleFieldsData['custom_fields'] = [],
-  ): ExtrasCustomFields[] => {
+    customFields: T[] = [],
+  ): (T & { value: string | number | string[] })[] => {
     const entries = Object.entries(extras || {});
     return customFields?.map((item) => {
       const rawValue = entries.find(([key]) => key === item.name)?.[1];
@@ -177,7 +189,6 @@ export const useCustomFields = () => {
   };
 
   return {
-    getValue,
     setValue,
     isEmpty,
     getSubmitValue,

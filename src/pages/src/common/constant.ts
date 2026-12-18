@@ -36,3 +36,6 @@ export const CUSTOM_FIELD_DATA_TYPE = {
   ENUM: 'enum',
   MULTI_ENUM: 'multi_enum',
 } as const;
+
+/** 自定义字段支持的数据类型 */
+export type CustomFieldDataType = typeof CUSTOM_FIELD_DATA_TYPE[keyof typeof CUSTOM_FIELD_DATA_TYPE];

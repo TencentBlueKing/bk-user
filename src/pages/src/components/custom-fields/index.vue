@@ -44,23 +44,10 @@
 
 <script setup lang="ts">
 import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
-import type { CustomFieldDataType } from '@/http/types/personalCenterFiles';
-
-interface CustomFieldItem {
-  name: string
-  display_name: string
-  data_type: CustomFieldDataType
-  required?: boolean
-  manager_editable?: boolean
-  value?: string | number | string[] | null
-  options?: {
-    id: string
-    value: string
-  }[]
-}
+import type { CustomFieldFormItem } from '@/hooks';
 
 interface Props {
-  extras?: CustomFieldItem[]
+  extras?: CustomFieldFormItem[]
   rules?: Record<string, any>
 }
 

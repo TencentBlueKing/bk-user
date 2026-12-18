@@ -13,7 +13,8 @@
 </template>
 
 <script setup lang="ts">
-import { ExtrasCustomFields, useCustomFields } from '@/hooks';
+import type { ExtrasCustomFields } from '@/hooks';
+import { useCustomFields } from '@/hooks';
 
 interface Props {
   extras?: ExtrasCustomFields[]

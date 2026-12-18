@@ -41,6 +41,7 @@ import SelectPanelGroup from './select-panel/selectPanelGroup.vue';
 import { IOption } from './select-panel/type';
 import showTags from './showTags.vue';
 
+import type { CustomFieldDataType } from '@/common/constant';
 import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
 import { useFieldData } from '@/store';
 
@@ -166,7 +167,10 @@ const handleFetchFields = async () => {
   try {
     isLoading.value = true;
 
-    const disabledDataTypes = [CUSTOM_FIELD_DATA_TYPE.ENUM, CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM];
+    const disabledDataTypes: CustomFieldDataType[] = [
+      CUSTOM_FIELD_DATA_TYPE.ENUM,
+      CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM,
+    ];
     const disabledFields = ['phone', 'phone_country_code'];
     const fieldsArr = fieldData.data
       .filter(item => !disabledDataTypes.includes(item.data_type) && !disabledFields.includes(item.name))
