@@ -116,6 +116,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 
 import { Table } from '@blueking/table';
 
+import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
 import { useValidate } from '@/hooks';
 import { getFields } from '@/http';
 import { batchCreatePreview, getFieldsTips, operationsCreate } from '@/http/organizationFiles';
@@ -195,7 +196,7 @@ const enumFieldLookUp: Record<string, <T extends Array<any>>(value: T) => string
 /** 初始化enumFieldMap和enumFieldLookUp的数据 */
 const initEnumFieldMap = async () => {
   const res = await getFields();
-  const ENUM_FIELD = 'enum';
+  const ENUM_FIELD = CUSTOM_FIELD_DATA_TYPE.ENUM;
   const { builtin_fields: builtinFields, custom_fields: customFields } = res.data || {};
   enumFieldMap.value = [...builtinFields, ...customFields].reduce((map, field) => {
     if (field.data_type === ENUM_FIELD) {

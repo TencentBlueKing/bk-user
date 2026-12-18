@@ -28,7 +28,7 @@
           />
         </bk-select>
       </bk-form-item>
-      <bk-form-item :label="$t('默认值')" v-if="fieldsInfor.data_type === 'string'">
+      <bk-form-item :label="$t('默认值')" v-if="fieldsInfor.data_type === CUSTOM_FIELD_DATA_TYPE.STRING">
         <bk-input
           v-model="fieldsInfor.default"
           :maxlength="64"
@@ -36,7 +36,7 @@
           @focus="handleChange"
         />
       </bk-form-item>
-      <bk-form-item :label="$t('默认值')" v-else-if="fieldsInfor.data_type === 'number'">
+      <bk-form-item :label="$t('默认值')" v-else-if="fieldsInfor.data_type === CUSTOM_FIELD_DATA_TYPE.NUMBER">
         <bk-input
           type="number"
           v-model="fieldsInfor.default"
@@ -49,17 +49,17 @@
       <bk-loading
         :loading="enumLoading"
         class="enumerate-wrapper"
-        v-if="state.isShowEg || fieldsInfor.data_type.indexOf('enum') !== -1">
+        v-if="state.isShowEg || isEnumDataType(fieldsInfor.data_type)">
         <bk-form-item style="margin-bottom: 10px;" :label="$t('枚举类型')" required>
           <bk-radio-group class="king-radio-group" v-model="fieldsInfor.data_type">
             <bk-radio
-              label="enum"
+              :label="CUSTOM_FIELD_DATA_TYPE.ENUM"
               name="egRadio"
               :disabled="isEdit"
             >{{ $t('单选') }}</bk-radio
             >
             <bk-radio
-              label="multi_enum"
+              :label="CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM"
               name="egRadio"
               :disabled="isEdit"
             >{{ $t('多选') }}</bk-radio
@@ -92,7 +92,7 @@
             </bk-form-item>
             <div class="input-container">
               <bk-radio-group
-                v-if="fieldsInfor.data_type === 'enum'"
+                v-if="fieldsInfor.data_type === CUSTOM_FIELD_DATA_TYPE.ENUM"
                 :model-value="fieldsInfor.default"
                 @change="changeRadio(index)">
                 <bk-radio :label="index" :model-value="index" />
@@ -215,6 +215,8 @@
 import { bkTooltips as vBkTooltips } from 'bkui-vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
+import type { CustomFieldDataType } from '@/common/constant';
+import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
 import { useValidate } from '@/hooks';
 import { newCustomFields, putCustomFields } from '@/http';
 import { t } from '@/language/index';
@@ -237,8 +239,16 @@ const enumRef = ref();
 const fieldsInfor = reactive(JSON.parse(JSON.stringify({ ...props.currentEditorData })));
 const originalData = JSON.parse(JSON.stringify({ ...props.currentEditorData }));
 const isDisabled = ref(true);
-const state = reactive({
-  defaultSelected: 'string',
+interface FieldsState {
+  defaultSelected: CustomFieldDataType
+  isDeleteOption: boolean
+  nameError: string
+  isRepeatClick: boolean
+  isShowEg: boolean
+  btnLoading: boolean
+}
+const state = reactive<FieldsState>({
+  defaultSelected: CUSTOM_FIELD_DATA_TYPE.STRING,
   isDeleteOption: true,
   nameError: '',
   isRepeatClick: false,
@@ -248,15 +258,15 @@ const state = reactive({
 });
 const typeList = [
   {
-    id: 'string',
+    id: CUSTOM_FIELD_DATA_TYPE.STRING,
     name: t('字符串'),
   },
   {
-    id: 'enum',
+    id: CUSTOM_FIELD_DATA_TYPE.ENUM,
     name: t('枚举'),
   },
   {
-    id: 'number',
+    id: CUSTOM_FIELD_DATA_TYPE.NUMBER,
     name: t('数值'),
   },
   // {
@@ -306,27 +316,35 @@ watch(fieldsInfor, () => {
 }, { deep: true });
 
 
+const isEnumDataType = (dataType: string) => (
+  dataType === CUSTOM_FIELD_DATA_TYPE.ENUM || dataType === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM
+);
+
 watch(() => fieldsInfor.data_type, (val) => {
-  uniqueDisabled.value = val === 'enum' || val === 'multi_enum' || props?.currentEditorData?.id;
-  uniqueText.value = (val === 'enum' || val === 'multi_enum')
+  const isEnum = isEnumDataType(val);
+  uniqueDisabled.value = isEnum || props?.currentEditorData?.id;
+  uniqueText.value = isEnum
     ? t('枚举类型字段不允许设置唯一性')
     : t('该字段在不同用户信息里不能相同');
 
   if (!props?.currentEditorData?.id) {
-    if (val === 'multi_enum') {
+    if (isEnum) {
+      fieldsInfor.unique = false;
+    }
+    if (val === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
       fieldsInfor.default = [0];
-    } else if (val === 'string' || fieldsInfor.unique) {
-      // 唯一字段不允许配置默认值，切换类型时保持默认值为空
-      fieldsInfor.default = '';
-    } else {
+    } else if (val === CUSTOM_FIELD_DATA_TYPE.ENUM) {
       fieldsInfor.default = 0;
+    } else {
+      // 唯一字段不允许配置默认值，字符串/数值默认值置空
+      fieldsInfor.default = '';
     }
   } else {
     const defaultIndex = id => fieldsInfor.options.findIndex(item => item.id === id);
 
-    if (val === 'enum') {
+    if (val === CUSTOM_FIELD_DATA_TYPE.ENUM) {
       fieldsInfor.default = defaultIndex(fieldsInfor.default);
-    } else if (val === 'multi_enum') {
+    } else if (val === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
       fieldsInfor.default = fieldsInfor.default.map(defaultIndex);
     }
   }
@@ -343,7 +361,7 @@ const handleUniqueChange = () => {
 };
 
 watch(() => fieldsInfor.options.length, (val) => {
-  if (state.defaultSelected === 'enum') {
+  if (state.defaultSelected === CUSTOM_FIELD_DATA_TYPE.ENUM) {
     state.isDeleteOption = !(val <= 1);
   }
 });
@@ -351,8 +369,8 @@ watch(() => fieldsInfor.options.length, (val) => {
 
 onMounted(() => {
   if (props?.currentEditorData?.id) {
-    if (fieldsInfor.data_type === 'enum' || fieldsInfor.data_type === 'multi_enum') {
-      state.defaultSelected = 'enum';
+    if (isEnumDataType(fieldsInfor.data_type)) {
+      state.defaultSelected = CUSTOM_FIELD_DATA_TYPE.ENUM;
     } else {
       state.defaultSelected = fieldsInfor.data_type;
     }
@@ -362,11 +380,11 @@ onMounted(() => {
 // 下拉框 选择对应的类型，布尔值 字符串 枚举 数值
 const selectedType = (newType) => {
   window.changeInput = true;
-  if (newType === 'enum') {
+  if (newType === CUSTOM_FIELD_DATA_TYPE.ENUM) {
     state.isShowEg = true;
     // 如果选择了枚举值 type 设置为单选
-    if (fieldsInfor.data_type.indexOf('enum') === -1) {
-      fieldsInfor.data_type = 'enum';
+    if (!isEnumDataType(fieldsInfor.data_type)) {
+      fieldsInfor.data_type = CUSTOM_FIELD_DATA_TYPE.ENUM;
     }
   } else {
     fieldsInfor.data_type = newType;
@@ -401,7 +419,7 @@ const changeEnumValue = async () => {
     deleteList.value.push({ [deleteId]: activeId });
     fieldsInfor.mapping = transformArrayToObject(deleteList.value);
 
-    if (fieldsInfor.data_type === 'enum') {
+    if (fieldsInfor.data_type === CUSTOM_FIELD_DATA_TYPE.ENUM) {
       fieldsInfor.default = fieldsInfor.options.some(item => item.id === activeId) ? activeId : fieldsInfor.default;
     } else {
       const newDefault = fieldsInfor.default.map(index => fieldsInfor.options[index]?.id);
@@ -415,9 +433,9 @@ const changeEnumValue = async () => {
     enumDialog.value.isShow = false;
 
     const findIndexById = id => fieldsInfor.options.findIndex(item => item.id === id);
-    if (fieldsInfor.data_type === 'enum') {
+    if (fieldsInfor.data_type === CUSTOM_FIELD_DATA_TYPE.ENUM) {
       fieldsInfor.default = findIndexById(fieldsInfor.default);
-    } else if (fieldsInfor.data_type === 'multi_enum') {
+    } else if (fieldsInfor.data_type === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
       fieldsInfor.default = fieldsInfor.default?.map(findIndexById);
     } else {
       fieldsInfor.default = fieldsInfor.default;
@@ -476,7 +494,7 @@ const deleteEg = (item: any, index: number) => {
       }
     });
   } else {
-    if (fieldsInfor.data_type === 'enum' && fieldsInfor.default === index) {
+    if (fieldsInfor.data_type === CUSTOM_FIELD_DATA_TYPE.ENUM && fieldsInfor.default === index) {
       if (index === 0) {
         fieldsInfor.default = index;
       } else {
@@ -513,7 +531,7 @@ const changeCheckbox = (val) => {
 // 表单校验
 const submitInfor = async () => {
   try {
-    const isEnumType = fieldsInfor.data_type === 'enum' || fieldsInfor.data_type === 'multi_enum';
+    const isEnumType = isEnumDataType(fieldsInfor.data_type);
 
     if (isEnumType) {
       await Promise.all([
@@ -530,14 +548,20 @@ const submitInfor = async () => {
       ...(isEdit.value ? { id: fieldsInfor.id } : { name: fieldsInfor.name }),
       ...fieldsInfor,
     };
+    // 后端空默认值只认空串，避免提交 null/undefined
+    if (!isEnumType && (newFieldData.default === null || newFieldData.default === undefined)) {
+      newFieldData.default = '';
+    }
     newFieldData.options = [];
     if (isEnumType) {
-      const defaultIndex = fieldsInfor.data_type === 'enum' ? [fieldsInfor.default] : fieldsInfor.default;
+      const defaultIndex = fieldsInfor.data_type === CUSTOM_FIELD_DATA_TYPE.ENUM
+        ? [fieldsInfor.default]
+        : fieldsInfor.default;
       newFieldData.options = fieldsInfor.options;
       newFieldData.default = fieldsInfor.options
         .filter((_, index) => defaultIndex.includes(index))
         .map(item => item.id);
-      if (fieldsInfor.data_type === 'enum') {
+      if (fieldsInfor.data_type === CUSTOM_FIELD_DATA_TYPE.ENUM) {
         newFieldData.default = newFieldData.default[0] || null;
       }
       newFieldData.mapping = fieldsInfor?.mapping || {};
