@@ -28,3 +28,11 @@ export const IDP_PLUGIN = {
   /** 企业微信 */
   WECOM: 'wecom',
 } as const;
+
+/** 自定义字段数据类型 */
+export const CUSTOM_FIELD_DATA_TYPE = {
+  STRING: 'string',
+  NUMBER: 'number',
+  ENUM: 'enum',
+  MULTI_ENUM: 'multi_enum',
+} as const;

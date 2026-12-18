@@ -9,14 +9,14 @@
       :rules="rules.default">
       <!-- :property="`extras.${index}.default`" -->
       <bk-input
-        v-if="item.data_type === 'string'"
+        v-if="item.data_type === CUSTOM_FIELD_DATA_TYPE.STRING"
         v-model.trim="item.value"
         :maxlength="64"
         :disabled="!item.manager_editable"
         @focus="handleChange"
       />
       <bk-input
-        v-else-if="item.data_type === 'number'"
+        v-else-if="item.data_type === CUSTOM_FIELD_DATA_TYPE.NUMBER"
         type="number"
         v-model.trim="item.value"
         :disabled="!item.manager_editable"
@@ -28,7 +28,7 @@
         v-else
         v-model="item.value"
         :clearable="!item.required"
-        :multiple="item.data_type === 'multi_enum'"
+        :multiple="item.data_type === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM"
         :disabled="!item.manager_editable"
         @change="handleChange">
         <bk-option
@@ -43,15 +43,30 @@
 </template>
 
 <script setup lang="ts">
-defineProps({
-  extras: {
-    type: Array,
-    default: () => ([]),
-  },
-  rules: {
-    type: Object,
-    default: () => ({}),
-  },
+import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
+import type { CustomFieldDataType } from '@/http/types/personalCenterFiles';
+
+interface CustomFieldItem {
+  name: string
+  display_name: string
+  data_type: CustomFieldDataType
+  required?: boolean
+  manager_editable?: boolean
+  value?: string | number | string[] | null
+  options?: {
+    id: string
+    value: string
+  }[]
+}
+
+interface Props {
+  extras?: CustomFieldItem[]
+  rules?: Record<string, any>
+}
+
+withDefaults(defineProps<Props>(), {
+  extras: () => [],
+  rules: () => ({}),
 });
 
 const handleChange = () => {

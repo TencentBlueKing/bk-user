@@ -95,6 +95,7 @@ import { Table, TableColumn } from '@blueking/table';
 
 import FieldsAdd from './FieldsAdd.vue';
 
+import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
 import Empty from '@/components/SearchEmpty.vue';
 import { useTableMaxHeight } from '@/hooks';
 import useTableEmpty from '@/hooks/use-table-empty';
@@ -175,7 +176,7 @@ const addField = () => {
   fieldData.currentEditorData = {
     name: '', // 英文标识
     display_name: '', // 字段名称
-    data_type: 'string', // 字段类型
+    data_type: CUSTOM_FIELD_DATA_TYPE.STRING, // 字段类型
     required: false, // 是否必填
     builtin: false, // 是否内置字段
     default: '', // 默认值

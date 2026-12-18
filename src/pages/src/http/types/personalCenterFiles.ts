@@ -1,3 +1,5 @@
+import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
+
 /**
  * 租户用户更新邮箱
  */
@@ -104,6 +106,9 @@ export interface PersonalCenterUsersData {
   time_zone: string
 }
 
+/** 自定义字段支持的字段类型 */
+export type CustomFieldDataType = typeof CUSTOM_FIELD_DATA_TYPE[keyof typeof CUSTOM_FIELD_DATA_TYPE];
+
 export interface PersonalCenterUserVisibleFieldsData {
   builtin_fields: {
     id: number
@@ -122,7 +127,7 @@ export interface PersonalCenterUserVisibleFieldsData {
     id: number
     name: string
     display_name: string
-    data_type: string
+    data_type: CustomFieldDataType
     required: boolean
     editable: boolean
     options: {
