@@ -470,7 +470,7 @@ import DisplayName from '@/components/display-name.vue';
 import ImportDialog from '@/components/import-dialog/import-dialog.vue';
 import passwordInput from '@/components/passwordInput.vue';
 import Empty from '@/components/SearchEmpty.vue';
-import { useTableMaxHeight } from '@/hooks';
+import { useCustomFields, useTableMaxHeight } from '@/hooks';
 import useTableEmpty from '@/hooks/use-table-empty';
 import { useSearchPlaceholder } from '@/hooks/useSearchPlaceholder';
 import { randomPasswords } from '@/http';
@@ -497,6 +497,7 @@ import useOrganizationStore from '@/store/organization';
 const { createPlaceholder } = useSearchPlaceholder();
 const curTableMaxHeight = useTableMaxHeight(200);
 const organizationStore = useOrganizationStore();
+const { resolveFields } = useCustomFields();
 
 /** searchSelect下拉框数据 */
 const searchSelectOptions = [
@@ -687,8 +688,7 @@ const editInfoHandle = async (row: TenantsUserItemData, isDetail = false) => {
     getFields(),
   ]);
   const data = userData;
-  const extrasList = fieldsRes.data.custom_fields;
-  extrasList.map(item => item.value = data.extras[item.name]);
+  const extrasList = resolveFields(data.extras, fieldsRes.data.custom_fields);
   Object.assign(data, {
     department_ids: data?.departments?.map(item => item.id),
     leader_ids: data?.leaders?.map(item => item.id),

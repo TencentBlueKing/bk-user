@@ -129,6 +129,7 @@ import useOrganizationStore from '@/store/organization';
 
 const emit = defineEmits(['select']);
 const organizationStore = useOrganizationStore();
+const { resolveFields } = useCustomFields();
 
 const editLeaveBefore = inject('editLeaveBefore');
 
@@ -265,7 +266,7 @@ const handleUserSelect = async (user: SearchUserItemData) => {
     getFields(),
   ]);
   state.userInfo = userData;
-  state.userInfo.extras = useCustomFields(state.userInfo?.extras, fieldsRes.data.custom_fields);
+  state.userInfo.extras = resolveFields(state.userInfo?.extras, fieldsRes.data.custom_fields);
   detailsConfig.title = t('用户详情');
   detailsConfig.isShow = true;
 };
