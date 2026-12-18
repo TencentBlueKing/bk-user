@@ -97,15 +97,13 @@ class UserExcelWriter:
         self._set_all_columns_to_text_format()
 
     def _transform_custom_field_value(
-        self, field: TenantUserCustomField, value: List[str | int | float] | str | int | float
+        self, field: TenantUserCustomField, value: List[str | int | float] | str | int | float | None
     ) -> str:
         """
         转换自定义字段的值，以字符串输出；注意枚举做 id 与 value 的映射输出处理
         """
-        # 对于单枚举（""）、多枚举（[]）、字符串 ("") 类型，当其为零值时，可提前返回空字符串
-        # 对于数值（0）类型，则需要按照正常处理，即 str(0)，不能返回空字符串
-        # Note: 无值，value 本身就是空字符串
-        if field.data_type != UserFieldDataType.NUMBER and not value:
+        # 空值（None / ""）统一返回空字符串；数值类型的 0 为有效值，需按 str(0) 输出
+        if value in (None, ""):
             return ""
 
         # 单枚举，则选项映射
