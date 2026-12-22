@@ -373,3 +373,8 @@ export const durationText = (value: string) => {
     return `${hour}小时${min}分钟`;
   }
 };
+
+// 输入法组字期间阻断冒泡，避免 bk-searchSelect 的 document 级 keydown 把候选词确认当成选中下拉项
+export const stopCompositionKeydown = (event: KeyboardEvent) => {
+  if (event.isComposing || event.key === 'Process') event.stopPropagation();
+};
