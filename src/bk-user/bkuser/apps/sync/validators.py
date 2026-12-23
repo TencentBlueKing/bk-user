@@ -21,6 +21,7 @@ from collections import defaultdict
 
 from bkuser.apps.data_source.models import DataSource, DataSourceUser
 from bkuser.apps.sync.loggers import TaskLogger
+from bkuser.apps.tenant.custom_field import is_empty_value
 from bkuser.apps.tenant.models import TenantUserCustomField
 
 
@@ -47,9 +48,9 @@ class DataSourceUserExtrasUniqueValidator:
             self.logger.info(f"checking unique custom field {f.display_name}({f.name})...")
             counter = defaultdict(list)
             for username, extras in user_extras_map.items():
-                # 空值（None / ""）不参与唯一性校验
-                if f.name in extras and extras[f.name] not in (None, ""):
-                    counter[extras[f.name]].append(username)
+                value = extras.get(f.name)
+                if not is_empty_value(value):
+                    counter[value].append(username)
 
             for val, usernames in counter.items():
                 if len(usernames) == 1:

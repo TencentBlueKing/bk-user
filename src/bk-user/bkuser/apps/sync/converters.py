@@ -29,7 +29,7 @@ from bkuser.apps.data_source.models import DataSource, DataSourceUser
 from bkuser.apps.data_source.transform import UsernameTransformer
 from bkuser.apps.sync.constants import DATA_SOURCE_USERNAME_REGEX, EMAIL_REGEX
 from bkuser.apps.sync.loggers import TaskLogger
-from bkuser.apps.tenant.constants import UserFieldDataType
+from bkuser.apps.tenant.custom_field import CustomFieldValueError, CustomFieldValueParser
 from bkuser.apps.tenant.models import TenantUserCustomField, UserBuiltinField
 from bkuser.common.validators import validate_phone_with_country_code
 from bkuser.plugins.models import RawDataSourceUser
@@ -45,6 +45,7 @@ class DataSourceUserConverter:
         self.transformer = UsernameTransformer.load(data_source.id)
         self.custom_fields = TenantUserCustomField.objects.filter(tenant_id=self.data_source.owner_tenant_id)
         self.field_mapping = self._get_field_mapping()
+        self.field_parsers = {f.name: CustomFieldValueParser(f) for f in self.custom_fields}
 
     def convert(self, user: RawDataSourceUser) -> DataSourceUser:
         # TODO (su) 支持复杂字段映射类型，如表达式，目前都当作直接映射处理（目前只支持直接映射）
@@ -138,55 +139,16 @@ class DataSourceUserConverter:
             for f in fields
         ]
 
-    def _build_extras(  # noqa: C901
-        self, username: str, props: Dict[str, str], mapping: Dict[str, str]
-    ) -> Dict[str, Any]:
+    def _build_extras(self, username: str, props: Dict[str, str], mapping: Dict[str, str]) -> Dict[str, Any]:
         extras = {}
-        for f in self.custom_fields:
+        for name, parser in self.field_parsers.items():
             # 并不是所有的自定义字段，都已经被配置到字段映射中，这里应该以字段映射为准
-            if f.name not in mapping:
+            if name not in mapping:
                 continue
 
-            # 如果没有提供该字段，则使用默认值
-            if not props.get(mapping[f.name]):
-                if f.required and f.default in (None, ""):
-                    raise ValueError(f"username: {username}, field {f.name} is required")
-                extras[f.name] = f.default
-                continue
-
-            # 提前预取枚举类型的选择项，便于后续校验和取 value 对应的 id
-            opt_values = [opt["value"] for opt in f.options]
-            opt_value_to_id_map = {opt["value"]: opt["id"] for opt in f.options}
-
-            value = props[mapping[f.name]]
-            # 数字类型，转换成整型不丢精度就转，不行就浮点数
-            if f.data_type == UserFieldDataType.NUMBER:
-                try:
-                    value = float(value)  # type: ignore
-                    value = int(value) if int(value) == value else value  # type: ignore
-                except ValueError:
-                    raise ValueError(
-                        f"username: {username}, number field {f.name} value `{value}` cannot convert to number"
-                    )
-            # 枚举类型，值（value）必须是字符串，且是可选项中的一个
-            elif f.data_type == UserFieldDataType.ENUM:
-                if value not in opt_values:
-                    raise ValueError(
-                        f"username: {username}, enum field {f.name} value `{value}` not in options {opt_values}"
-                    )
-                value = opt_value_to_id_map[value]
-
-            # 多选枚举类型，值必须是字符串列表，且是可选项的子集
-            elif f.data_type == UserFieldDataType.MULTI_ENUM:
-                # 兼容 xlsx 导入，统一所有插件输出的多选枚举，都是通过 "," 分隔的字符串表示列表
-                value = [v.strip() for v in value.split(",") if v.strip()]  # type: ignore
-
-                if set(value) - set(opt_values):
-                    raise ValueError(
-                        f"username: {username}, multi enum field {f.name} value `{value}` not subset of {opt_values}"
-                    )
-                value = [opt_value_to_id_map[v] for v in value]  # type: ignore
-
-            extras[f.name] = value
+            try:
+                extras[name] = parser.parse_text(props.get(mapping[name]))
+            except CustomFieldValueError as e:
+                raise ValueError(f"username: {username}, {e}")
 
         return extras

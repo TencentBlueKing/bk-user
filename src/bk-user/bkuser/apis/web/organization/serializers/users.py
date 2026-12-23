@@ -39,7 +39,12 @@ from bkuser.apps.data_source.models import (
     LocalDataSourceIdentityInfo,
 )
 from bkuser.apps.data_source.transform import UsernameTransformer
-from bkuser.apps.tenant.constants import TenantUserStatus, UserFieldDataType
+from bkuser.apps.tenant.constants import TenantUserStatus
+from bkuser.apps.tenant.custom_field import (
+    CustomFieldValueError,
+    CustomFieldValueParser,
+    is_empty_value,
+)
 from bkuser.apps.tenant.models import (
     CollaborationStrategy,
     TenantDepartment,
@@ -53,6 +58,7 @@ from bkuser.biz.validators import (
     validate_logo,
     validate_type_and_convert_field_data,
     validate_user_extras,
+    validate_user_extras_uniqueness,
     validate_user_new_password,
 )
 from bkuser.common.constants import ALLOWED_DATETIME_MAX_OFFSET, PERMANENT_TIME, TIME_ZONE_CHOICES
@@ -493,7 +499,9 @@ class TenantUserInfoSLZ(serializers.Serializer):
         ref_name = "organization.TenantUserInfoSLZ"
 
     def validate_extras(self, extras: Dict[str, Any]) -> Dict[str, Any]:
-        return validate_user_extras(extras, self.context["custom_fields"], self.context["data_source_id"])
+        # 快速录入已逐字段解析，这里只需校验与存量用户的冲突。
+        validate_user_extras_uniqueness(extras, self.context["custom_fields"], self.context["data_source_id"])
+        return extras
 
     def validate(self, attrs: Dict[str, Any]) -> Dict[str, Any]:
         # 校验手机号是否合法
@@ -541,6 +549,7 @@ class TenantUserBatchCreateInputSLZ(serializers.Serializer):
         required_custom_field_names = [f.name for f in custom_fields if f.required]
         required_field_names = required_builtin_field_names + required_custom_field_names
         field_count = len(required_field_names)
+        parsers = {f.name: CustomFieldValueParser(f) for f in custom_fields}
 
         user_infos: List[Dict[str, Any]] = []
         for idx, raw_info in enumerate(raw_user_infos, start=1):
@@ -552,7 +561,8 @@ class TenantUserBatchCreateInputSLZ(serializers.Serializer):
             # 为分隔符的用户信息字符串，多选枚举以 / 拼接
             # 字段：username full_name email gender region hobbies
             # 示例：kafka, 卡芙卡，kafka@starrail.com, 女，StarCoreHunter, 狩猎/阅读
-            data: List[str] = [s.strip() for s in re.split(r"[,，;；]", raw_info) if s.strip()]
+            # 保留空列的位置，自定义字段缺值时交由解析器回填默认值或报必填错误
+            data = [s.strip() for s in re.split(r"[,，;；]", raw_info)]
             if len(data) != field_count:
                 raise ValidationError(
                     _(
@@ -562,6 +572,9 @@ class TenantUserBatchCreateInputSLZ(serializers.Serializer):
 
             # 按字段顺序映射（业务逻辑会确保数据顺序一致）
             props = dict(zip(required_field_names, data, strict=True))
+            for name in required_builtin_field_names:
+                if not props[name]:
+                    raise ValidationError(_("第 {} 行，字段 {} 必须填值").format(idx, name))
             # 若 手机号 字段为必填，则手机号 + 国际区号单独解析
             if "phone" in required_field_names:
                 props["phone_country_code"] = settings.DEFAULT_PHONE_COUNTRY_CODE
@@ -583,65 +596,22 @@ class TenantUserBatchCreateInputSLZ(serializers.Serializer):
                     "email": props.get("email", ""),
                     "phone": props.get("phone", ""),
                     "phone_country_code": props.get("phone_country_code", ""),
-                    "extras": self._build_user_extras(props, custom_fields),
+                    "extras": self._build_user_extras(props, parsers),
                 }
             )
 
         return user_infos
 
-    def _build_user_extras(
-        self, props: Dict[str, str], custom_fields: QuerySet[TenantUserCustomField]
-    ) -> Dict[str, Any]:
+    def _build_user_extras(self, props: Dict[str, str], parsers: Dict[str, CustomFieldValueParser]) -> Dict[str, Any]:
         """构建用户自定义字段"""
         username = props["username"]
         extras = {}
-        for f in custom_fields:
-            # 如果没有提供该字段，则使用默认值
-            if not props.get(f.name):
-                extras[f.name] = f.default
-                continue
-
-            # 提前预取枚举类型的选择项，便于后续校验和取 value 对应的 id
-            opt_values = [opt["value"] for opt in f.options]
-            opt_value_to_id_map = {opt["value"]: opt["id"] for opt in f.options}
-
-            value = props[f.name]
-            # 数字类型，转换成整型不丢精度就转，不行就浮点数
-            if f.data_type == UserFieldDataType.NUMBER:
-                try:
-                    value = float(value)  # type: ignore
-                    value = int(value) if int(value) == value else value  # type: ignore
-                except ValueError:
-                    raise ValidationError(
-                        _(
-                            "用户名：{} 自定义字段 {} 值 {} 不能转换为数字",
-                        ).format(username, f.name, value)
-                    )
-
-            # 枚举类型，值（value）必须是字符串，且是可选项中的一个
-            elif f.data_type == UserFieldDataType.ENUM:
-                if value not in opt_values:
-                    raise ValidationError(
-                        _("用户名：{} 自定义字段 {} 值 {} 不在可选项 {} 中").format(
-                            username, f.name, value, opt_values
-                        )
-                    )
-                value = opt_value_to_id_map[value]
-
-            # 多选枚举类型，值必须是字符串列表，且是可选项的子集
-            elif f.data_type == UserFieldDataType.MULTI_ENUM:
-                # 快速录入的数据中的的多选枚举，都是通过 "/" 分隔的字符串表示列表
-                value = [v.strip() for v in value.split("/") if v.strip()]  # type: ignore
-
-                if set(value) - set(opt_values):
-                    raise ValidationError(
-                        _("用户名：{} 自定义字段 {} 值 {} 不在可选项 {} 中").format(
-                            username, f.name, value, opt_values
-                        )
-                    )
-                value = [opt_value_to_id_map[v] for v in value]  # type: ignore
-
-            extras[f.name] = value
+        for name, parser in parsers.items():
+            value = props.get(name)
+            try:
+                extras[name] = parser.parse_text(value, separator="/")
+            except CustomFieldValueError as e:
+                raise ValidationError(_("用户名：{} {}").format(username, e))
 
         return extras
 
@@ -680,7 +650,7 @@ class TenantUserBatchCreateInputSLZ(serializers.Serializer):
         for f in custom_fields:
             if not f.unique:
                 continue
-            values = [u["extras"].get(f.name) for u in user_infos if u["extras"].get(f.name) not in (None, "")]
+            values = [v for u in user_infos if not is_empty_value(v := u["extras"][f.name])]
             if duplicate_vals := [str(v) for v, cnt in collections.Counter(values).items() if cnt > 1]:
                 raise ValidationError(
                     _("字段 {} 的值 {} 重复，不满足唯一性要求").format(f.display_name, ", ".join(duplicate_vals))
@@ -826,10 +796,6 @@ class TenantUserCustomFieldBatchUpdateInputSLZ(serializers.Serializer):
         if field.unique:
             raise ValidationError(_("不能在批量操作中修改设置了唯一性的自定义字段 {}".format(field.display_name)))
 
-        value = validate_type_and_convert_field_data(field, attrs["value"][field_name])
-        if field.required and value in ("", None):
-            raise ValidationError(_("字段 {} 必须填值").format(field.display_name))
-
-        attrs["value"][field_name] = value
+        attrs["value"][field_name] = validate_type_and_convert_field_data(field, attrs["value"][field_name])
 
         return attrs
