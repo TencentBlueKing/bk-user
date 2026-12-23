@@ -47,6 +47,7 @@
         "
         unique-select
         value-behavior="need-key"
+        @keydown="stopCompositionKeydown"
       >
       </bk-searchSelect>
     </div>
@@ -493,6 +494,7 @@ import { getFields } from '@/http/settingFiles';
 import type { OptionalUserItemData, PutBatchUpdateParams, TenantsUserDetailData, TenantsUserItemData, TenantsUserListData, TenantsUserListParams } from '@/http/types/organizationFiles';
 import { t } from '@/language/index';
 import useOrganizationStore from '@/store/organization';
+import { stopCompositionKeydown } from '@/utils';
 
 const { createPlaceholder } = useSearchPlaceholder();
 const curTableMaxHeight = useTableMaxHeight(200);
