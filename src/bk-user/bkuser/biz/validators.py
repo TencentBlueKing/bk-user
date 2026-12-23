@@ -126,21 +126,13 @@ def validate_duplicate_tenant_name(name: str, tenant_id: str = "") -> str:
     return name
 
 
-def validate_type_and_convert_field_data(field: TenantUserCustomField, value: Any) -> Any:
-    """校验并转换用户提交的自定义字段值。"""
-    try:
-        return CustomFieldValueParser(field).parse(value)
-    except CustomFieldValueError as e:
-        raise ValidationError(str(e))
-
-
 def validate_user_extras_uniqueness(
     extras: Dict[str, Any],
     custom_fields: QuerySet[TenantUserCustomField],
     data_source_id: int,
     data_source_user_id: int | None = None,
 ) -> None:
-    """校验已解析的自定义字段值与存量用户是否冲突。"""
+    """校验已解析的自定义字段值与存量用户是否冲突"""
     for field in custom_fields:
         value = extras.get(field.name)
         if not field.unique or is_empty_value(value):
@@ -169,8 +161,11 @@ def validate_user_extras(
         # A：这个校验是用于序列化器的，在前端逻辑正确的情况下，不会触发该异常，因此不暴露过多的错误信息
         raise ValidationError(_("提供的自定义字段数据与租户自定义字段不匹配"))
 
-    for field in custom_fields:
-        extras[field.name] = validate_type_and_convert_field_data(field, extras[field.name])
+    try:
+        for field in custom_fields:
+            extras[field.name] = CustomFieldValueParser(field).parse(extras[field.name])
+    except CustomFieldValueError as e:
+        raise ValidationError(str(e))
 
     validate_user_extras_uniqueness(extras, custom_fields, data_source_id, data_source_user_id)
     return extras

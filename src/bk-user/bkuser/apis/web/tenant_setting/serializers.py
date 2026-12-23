@@ -61,7 +61,7 @@ def _validate_options(options: List[Dict[str, str]]):
 
 
 def _validate_default(attrs: Dict[str, Any], data_type: str, unique: bool) -> Any:
-    """创建和更新均按本次提交的选项校验默认值。"""
+    """校验并归一化租户自定义字段的默认值"""
     field = TenantUserCustomField(
         data_type=data_type, unique=unique, options=attrs["options"], display_name=attrs["display_name"]
     )

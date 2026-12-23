@@ -56,7 +56,6 @@ from bkuser.biz.organization import TenantOrgPathHandler
 from bkuser.biz.validators import (
     validate_data_source_user_username,
     validate_logo,
-    validate_type_and_convert_field_data,
     validate_user_extras,
     validate_user_extras_uniqueness,
     validate_user_new_password,
@@ -499,7 +498,7 @@ class TenantUserInfoSLZ(serializers.Serializer):
         ref_name = "organization.TenantUserInfoSLZ"
 
     def validate_extras(self, extras: Dict[str, Any]) -> Dict[str, Any]:
-        # 快速录入已逐字段解析，这里只需校验与存量用户的冲突。
+        # extras 在传入前已由 CustomFieldValueParser 完成解析与格式/必填校验，此处仅校验与存量用户的唯一性冲突
         validate_user_extras_uniqueness(extras, self.context["custom_fields"], self.context["data_source_id"])
         return extras
 
@@ -561,7 +560,7 @@ class TenantUserBatchCreateInputSLZ(serializers.Serializer):
             # 为分隔符的用户信息字符串，多选枚举以 / 拼接
             # 字段：username full_name email gender region hobbies
             # 示例：kafka, 卡芙卡，kafka@starrail.com, 女，StarCoreHunter, 狩猎/阅读
-            # 保留空列的位置，自定义字段缺值时交由解析器回填默认值或报必填错误
+            # 保留空值占位以对齐列位，空值校验及自定义字段默认值回填交由后续逻辑处理
             data = [s.strip() for s in re.split(r"[,，;；]", raw_info)]
             if len(data) != field_count:
                 raise ValidationError(
@@ -796,6 +795,9 @@ class TenantUserCustomFieldBatchUpdateInputSLZ(serializers.Serializer):
         if field.unique:
             raise ValidationError(_("不能在批量操作中修改设置了唯一性的自定义字段 {}".format(field.display_name)))
 
-        attrs["value"][field_name] = validate_type_and_convert_field_data(field, attrs["value"][field_name])
+        try:
+            attrs["value"][field_name] = CustomFieldValueParser(field).parse(attrs["value"][field_name])
+        except CustomFieldValueError as e:
+            raise ValidationError(str(e))
 
         return attrs
