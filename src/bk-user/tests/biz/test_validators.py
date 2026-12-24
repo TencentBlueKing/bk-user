@@ -244,7 +244,8 @@ class TestValidateUserExtras:
         with pytest.raises(ValidationError, match="不满足唯一性要求"):
             validate_user_extras({"ext_num": 0}, custom_fields, data_source.id)
 
-    def test_optional_enum_fields_keep_none_compatibility(self, random_tenant, data_source):
+    @pytest.mark.parametrize(("gender", "hobbies"), [(None, None), ("", []), ("", "")])
+    def test_clear_optional_enum_fields(self, random_tenant, data_source, gender, hobbies):
         TenantUserCustomField.objects.create(
             tenant=random_tenant,
             name="gender",
@@ -265,7 +266,16 @@ class TestValidateUserExtras:
         )
         custom_fields = TenantUserCustomField.objects.filter(tenant=random_tenant)
 
-        assert validate_user_extras({"gender": None, "hobbies": None}, custom_fields, data_source.id) == {
-            "gender": None,
-            "hobbies": None,
+        assert validate_user_extras({"gender": gender, "hobbies": hobbies}, custom_fields, data_source.id) == {
+            "gender": "",
+            "hobbies": [],
         }
+
+    @pytest.mark.parametrize("value", [True, False, "inf", "-inf", "NaN", "1e9999"])
+    def test_invalid_number(self, random_tenant, data_source, value):
+        TenantUserCustomField.objects.create(
+            tenant=random_tenant, name="age", display_name="年龄", data_type=UserFieldDataType.NUMBER
+        )
+        fields = TenantUserCustomField.objects.filter(tenant=random_tenant)
+        with pytest.raises(ValidationError, match="不是合法数字"):
+            validate_user_extras({"age": value}, fields, data_source.id)

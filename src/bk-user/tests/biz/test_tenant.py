@@ -173,16 +173,16 @@ class TestTenantUserDisplayNameHandler:
             data_source_user=DataSourceUser(
                 username="zhangsan",
                 full_name="张三",
-                extras={"none_field": None, "empty_field": "", "zero_field": 0},
+                extras={"none_field": None, "empty_field": "", "zero_field": 0, "hobbies": []},
             ),
         )
         config = TenantUserDisplayNameExpressionConfig(
-            expression="{full_name}/{missing_field}/{none_field}/{empty_field}/{zero_field}",
+            expression="{full_name}/{missing_field}/{none_field}/{empty_field}/{zero_field}/{hobbies}",
             fields={
                 "builtin": ["full_name"],
-                "custom": ["missing_field", "none_field", "empty_field", "zero_field"],
+                "custom": ["missing_field", "none_field", "empty_field", "zero_field", "hobbies"],
                 "extra": [],
             },
         )
 
-        assert TenantUserDisplayNameHandler.render_display_name(user, config) == "张三/-/-/-/0"
+        assert TenantUserDisplayNameHandler.render_display_name(user, config) == "张三/-/-/-/0/-"

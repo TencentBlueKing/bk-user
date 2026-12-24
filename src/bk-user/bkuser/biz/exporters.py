@@ -35,6 +35,7 @@ from bkuser.apps.data_source.models import (
 )
 from bkuser.apps.data_source.transform import UsernameTransformer
 from bkuser.apps.tenant.constants import UserFieldDataType
+from bkuser.apps.tenant.custom_field import is_empty_value
 from bkuser.apps.tenant.models import TenantUserCustomField
 
 
@@ -102,8 +103,7 @@ class UserExcelWriter:
         """
         转换自定义字段的值，以字符串输出；注意枚举做 id 与 value 的映射输出处理
         """
-        # 空值（None / ""）统一返回空字符串；数值类型的 0 为有效值，需按 str(0) 输出
-        if value in (None, ""):
+        if is_empty_value(value):
             return ""
 
         # 单枚举，则选项映射

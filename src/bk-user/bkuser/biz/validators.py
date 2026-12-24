@@ -30,7 +30,8 @@ from bkuser.apps.data_source.models import (
     DataSourceUserDeprecatedPasswordRecord,
     LocalDataSourceIdentityInfo,
 )
-from bkuser.apps.tenant.constants import TENANT_USER_CUSTOM_FIELD_NAME_REGEX, UserFieldDataType
+from bkuser.apps.tenant.constants import TENANT_USER_CUSTOM_FIELD_NAME_REGEX
+from bkuser.apps.tenant.custom_field import CustomFieldValueError, CustomFieldValueParser, is_empty_value
 from bkuser.apps.tenant.models import Tenant, TenantUserCustomField
 from bkuser.common.hashers import check_password
 from bkuser.common.passwd import PasswordValidator
@@ -125,65 +126,17 @@ def validate_duplicate_tenant_name(name: str, tenant_id: str = "") -> str:
     return name
 
 
-def validate_type_and_convert_field_data(field: TenantUserCustomField, value: Any) -> Any:  # noqa: C901
-    """对自定义字段的值进行类型检查 & 做必要的类型转换"""
-    # 字符串和数字类型空值统一归一化为 ""（必填性在后续检查）
-    if value in (None, "") and field.data_type in (UserFieldDataType.STRING, UserFieldDataType.NUMBER):
-        return ""
-    if value is None:
-        # 枚举类型原样返回
-        return None
-
-    opt_ids = [opt["id"] for opt in field.options]
-
-    # 数字类型，转换成整型不丢精度就转，不行就浮点数
-    if field.data_type == UserFieldDataType.NUMBER:
-        try:
-            value = float(value)  # type: ignore
-            value = int(value) if int(value) == value else value  # type: ignore
-        except ValueError, TypeError:
-            raise ValidationError(_("字段 {} 的值 {} 不是合法数字").format(field.display_name, value))
-
-        return value
-
-    # 枚举类型，值（id）必须是字符串，且是可选项中的一个
-    if field.data_type == UserFieldDataType.ENUM:
-        if value not in opt_ids:
-            raise ValidationError(_("字段 {} 的值 {} 不是可选项之一").format(field.display_name, value))
-
-        return value
-
-    # 多选枚举类型，值必须是字符串列表，且是可选项的子集
-    if field.data_type == UserFieldDataType.MULTI_ENUM:
-        if not (value and isinstance(value, list)):
-            raise ValidationError(_("多选枚举类型自定义字段值必须是非空列表"))
-
-        if set(value) - set(opt_ids):
-            raise ValidationError(_("字段 {} 的值 {} 不是可选项的子集").format(field.display_name, value))
-
-        if len(value) != len(set(value)):
-            raise ValidationError(_("字段 {} 的值 {} 中存在重复值").format(field.display_name, value))
-
-        return value
-
-    # 字符串类型，不需要做转换
-    if field.data_type == UserFieldDataType.STRING:
-        if not isinstance(value, str):
-            raise ValidationError(_("字段 {} 的值 {} 不是字符串类型").format(field.display_name, value))
-
-        return value.strip()
-
-    raise ValidationError(_("字段类型 {} 不被支持").format(field.data_type))
-
-
-def _validate_unique_and_required(
-    field: TenantUserCustomField, data_source_id: int, data_source_user_id: int | None, value: Any
-) -> Any:
-    """对自定义字段的值进行唯一性检查 & 必填性检查"""
-    if field.required and value in ("", None):
-        raise ValidationError(_("字段 {} 必须填值").format(field.display_name))
-
-    if field.unique and value not in ("", None):
+def validate_user_extras_uniqueness(
+    extras: Dict[str, Any],
+    custom_fields: QuerySet[TenantUserCustomField],
+    data_source_id: int,
+    data_source_user_id: int | None = None,
+) -> None:
+    """校验已解析的自定义字段值与存量用户是否冲突"""
+    for field in custom_fields:
+        value = extras.get(field.name)
+        if not field.unique or is_empty_value(value):
+            continue
         # 唯一性检查，由于添加 / 修改用户一般不会有并发操作，因此这里没有对并发的情况进行预防
         queryset = DataSourceUser.objects.filter(data_source_id=data_source_id, **{f"extras__{field.name}": value})
         if data_source_user_id:
@@ -191,8 +144,6 @@ def _validate_unique_and_required(
 
         if queryset.exists():
             raise ValidationError(_("字段 {} 的值 {} 不满足唯一性要求").format(field.display_name, value))
-
-    return value
 
 
 def validate_user_extras(
@@ -210,9 +161,11 @@ def validate_user_extras(
         # A：这个校验是用于序列化器的，在前端逻辑正确的情况下，不会触发该异常，因此不暴露过多的错误信息
         raise ValidationError(_("提供的自定义字段数据与租户自定义字段不匹配"))
 
-    for field in custom_fields:
-        value = validate_type_and_convert_field_data(field, extras[field.name])
-        value = _validate_unique_and_required(field, data_source_id, data_source_user_id, value)
-        extras[field.name] = value
+    try:
+        for field in custom_fields:
+            extras[field.name] = CustomFieldValueParser(field).parse(extras[field.name])
+    except CustomFieldValueError as e:
+        raise ValidationError(str(e))
 
+    validate_user_extras_uniqueness(extras, custom_fields, data_source_id, data_source_user_id)
     return extras

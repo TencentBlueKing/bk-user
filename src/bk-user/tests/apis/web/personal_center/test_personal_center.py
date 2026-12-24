@@ -90,7 +90,7 @@ class TestTenantUserExtrasUpdateApi:
             data={"extras": {"gender": "female", "sport_hobby": []}},
         )
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
-        assert "多选枚举类型自定义字段值必须是非空列表" in resp.data["message"]
+        assert "字段 运动爱好 必须填值" in resp.data["message"]
 
     def test_update_with_invalid_value_case_3(self, api_client, tenant_user, tenant_user_custom_fields):
         resp = api_client.put(

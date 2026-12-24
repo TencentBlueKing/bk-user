@@ -69,6 +69,9 @@ def migrate_user_extras_with_mapping(tenant_id: str, field_name: str, mapping: D
     )
     for u in users:
         value = u.extras[field_name]
+        # 枚举字段允许为空（"" / []），空值无需迁移
+        if not value:
+            continue
         if isinstance(value, list):
             # 先 set 后 list，避免出现映射后重复的情况
             u.extras[field_name] = list({mapping.get(v, v) for v in value})

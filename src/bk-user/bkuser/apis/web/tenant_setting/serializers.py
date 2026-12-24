@@ -30,6 +30,7 @@ from bkuser.apps.tenant.constants import (
     NotificationScene,
     UserFieldDataType,
 )
+from bkuser.apps.tenant.custom_field import CustomFieldValueError, CustomFieldValueParser
 from bkuser.apps.tenant.data_models import DisplayNameExpressionExtraField, TenantUserCustomFieldOption
 from bkuser.apps.tenant.models import TenantUserCustomField, UserBuiltinField
 from bkuser.biz.tenant import TenantUserDisplayNameHandler
@@ -59,43 +60,15 @@ def _validate_options(options: List[Dict[str, str]]):
         raise ValidationError(_("存在重复枚举值：{}").format(duplicate_opt_vals))
 
 
-def _validate_enum_default(default: str, opt_ids: List[str]):
-    """用户自定义字段：枚举类型的 <默认值> 字段校验"""
-    if default not in opt_ids:
-        raise ValidationError(_("枚举默认值 {} 需要是可选值 {} 之一").format(default, opt_ids))
-
-
-def _validate_multi_enum_default(default: List[str], opt_ids: List[str]):
-    """用户自定义字段：多选枚举类型的 <默认值> 字段校验"""
-    if not isinstance(default, List):
-        raise ValidationError(_("多选枚举类型自定义字段 默认值 必须是 列表类型"))
-
-    if not (default and set(default).issubset(opt_ids)):
-        raise ValidationError(_("多选枚举默认值 {} 不是可选值 {} 的子集").format(default, opt_ids))
-
-
-def _validate_non_enum_default(data_type: str, default: Any, unique: bool) -> Any:
-    """用户自定义字段：字符串 / 数字类型的 <默认值> 校验与归一化"""
-    # 空值原样返回
-    if default == "":
-        return ""
-
-    if unique:
-        raise ValidationError(_("唯一性字段不支持设置默认值"))
-
-    if data_type == UserFieldDataType.STRING:
-        if not isinstance(default, str):
-            raise ValidationError(_("字符串类型自定义字段 默认值 必须是字符串"))
-        return default
-
-    if data_type == UserFieldDataType.NUMBER:
-        try:
-            num = float(default)
-            return int(num) if int(num) == num else num
-        except ValueError, TypeError:
-            raise ValidationError(_("数字类型自定义字段 默认值 {} 不是合法数字").format(default))
-
-    return default
+def _validate_default(attrs: Dict[str, Any], data_type: str, unique: bool) -> Any:
+    """校验并归一化租户自定义字段的默认值"""
+    field = TenantUserCustomField(
+        data_type=data_type, unique=unique, options=attrs["options"], display_name=attrs["display_name"]
+    )
+    try:
+        return CustomFieldValueParser(field).validate_default(attrs["default"])
+    except CustomFieldValueError as e:
+        raise ValidationError(str(e))
 
 
 class BuiltinFieldOutputSLZ(serializers.Serializer):
@@ -168,24 +141,12 @@ class TenantUserCustomFieldCreateInputSLZ(serializers.Serializer):
         return name
 
     def validate(self, attrs):
-        data_type = attrs.get("data_type")
-        options = attrs.get("options")
-        default = attrs.get("default")
+        if attrs["data_type"] in (UserFieldDataType.ENUM, UserFieldDataType.MULTI_ENUM):
+            if attrs["unique"]:
+                raise ValidationError(_("枚举类型字段不支持设置唯一性"))
+            _validate_options(attrs["options"])
 
-        if attrs["unique"] and data_type in [UserFieldDataType.ENUM, UserFieldDataType.MULTI_ENUM]:
-            raise ValidationError(_("枚举类型字段不支持设置唯一性"))
-
-        opt_ids = [opt["id"] for opt in options]
-        if data_type == UserFieldDataType.ENUM:
-            _validate_options(options)
-            _validate_enum_default(default, opt_ids)
-
-        elif data_type == UserFieldDataType.MULTI_ENUM:
-            _validate_options(options)
-            _validate_multi_enum_default(default, opt_ids)
-
-        else:
-            attrs["default"] = _validate_non_enum_default(data_type, default, attrs["unique"])
+        attrs["default"] = _validate_default(attrs, attrs["data_type"], attrs["unique"])
 
         if attrs["personal_center_editable"] and not attrs["personal_center_visible"]:
             raise ValidationError(_("设置为在个人中心可编辑的字段必须也设置可见"))
@@ -199,13 +160,13 @@ def _validate_mapping(mapping: Dict, current_options: List[Dict], new_options: L
         raise ValidationError(_("字段迁移映射必须是字典类型，格式为：{被删除的枚举 ID: 迁移目标值枚举 ID}"))
 
     cur_opt_ids, new_opt_ids = {opt["id"] for opt in current_options}, {opt["id"] for opt in new_options}
-    if (cur_opt_ids == new_opt_ids) and mapping:
-        raise ValidationError(_("枚举选项没有修改，无需配置字段迁移映射"))
+    deleted_opt_ids = cur_opt_ids - new_opt_ids
+    if not deleted_opt_ids and mapping:
+        raise ValidationError(_("没有被删除的枚举选项，无需配置字段迁移映射"))
 
     # 对于被删除的枚举选项，需要确保已经配置了字段迁移映射
-    if deleted_opt_ids := cur_opt_ids - new_opt_ids:  # noqa: SIM102 nested if is necessary
-        if deleted_opt_ids != set(mapping.keys()):
-            raise ValidationError(_("被删除的枚举项 {} 均需要配置字段迁移映射").format(deleted_opt_ids))
+    if deleted_opt_ids and deleted_opt_ids != set(mapping.keys()):
+        raise ValidationError(_("被删除的枚举项 {} 均需要配置字段迁移映射").format(deleted_opt_ids))
 
     # 对于字段迁移映射的目标值，需要确保都在新的枚举选项中
     if not_exists_target_ids := set(mapping.values()) - new_opt_ids:
@@ -236,25 +197,15 @@ class TenantUserCustomFieldUpdateInputSLZ(serializers.Serializer):
     def validate(self, attrs):
         custom_field = TenantUserCustomField.objects.get(id=self.context["custom_field_id"])
         data_type = custom_field.data_type
-        mapping = attrs.get("mapping")
-        options = attrs.get("options")
-        default = attrs.get("default")
-
-        opt_ids = [opt["id"] for opt in options]
-        if data_type == UserFieldDataType.ENUM:
+        options = attrs["options"]
+        if data_type in (UserFieldDataType.ENUM, UserFieldDataType.MULTI_ENUM):
             _validate_options(options)
-            _validate_enum_default(default, opt_ids)
-            _validate_mapping(mapping, custom_field.options, options)
-
-        elif data_type == UserFieldDataType.MULTI_ENUM:
-            _validate_options(options)
-            _validate_multi_enum_default(default, opt_ids)
-            _validate_mapping(mapping, custom_field.options, options)
-
+            _validate_mapping(attrs.get("mapping"), custom_field.options, options)
         else:
             # 非枚举类型的，更新时候不需要字段迁移映射
             attrs["mapping"] = {}
-            attrs["default"] = _validate_non_enum_default(data_type, default, custom_field.unique)
+
+        attrs["default"] = _validate_default(attrs, data_type, custom_field.unique)
 
         # NOTE: 对于历史迁移的数据，必须保证即使修改，选项 ID 也是可以转换回整数的（向前兼容）
         if custom_field.use_digit_option_id and options:
