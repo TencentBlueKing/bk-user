@@ -83,7 +83,9 @@ class CustomFieldValueParser:
 
     def _invalid_option(self, value: Any) -> CustomFieldValueError:
         options = list(self._value_to_id)
-        return CustomFieldValueError(_("自定义字段 {} 值 {} 不在可选项 {} 中").format(self.field.name, value, options))
+        return CustomFieldValueError(
+            _("自定义字段 {} 值 {} 不在可选项 {} 中").format(self.field.display_name, value, options)
+        )
 
     def _convert(self, value: Any) -> Any:
         match self.field.data_type:
