@@ -560,8 +560,7 @@ class TenantUserBatchCreateInputSLZ(serializers.Serializer):
             # 为分隔符的用户信息字符串，多选枚举以 / 拼接
             # 字段：username full_name email gender region hobbies
             # 示例：kafka, 卡芙卡，kafka@starrail.com, 女，StarCoreHunter, 狩猎/阅读
-            # 保留空值占位以对齐列位，空值校验及自定义字段默认值回填交由后续逻辑处理
-            data = [s.strip() for s in re.split(r"[,，;；]", raw_info)]
+            data: List[str] = [s.strip() for s in re.split(r"[,，;；]", raw_info) if s.strip()]
             if len(data) != field_count:
                 raise ValidationError(
                     _(
@@ -571,9 +570,6 @@ class TenantUserBatchCreateInputSLZ(serializers.Serializer):
 
             # 按字段顺序映射（业务逻辑会确保数据顺序一致）
             props = dict(zip(required_field_names, data, strict=True))
-            for name in required_builtin_field_names:
-                if not props[name]:
-                    raise ValidationError(_("第 {} 行，字段 {} 必须填值").format(idx, name))
             # 若 手机号 字段为必填，则手机号 + 国际区号单独解析
             if "phone" in required_field_names:
                 props["phone_country_code"] = settings.DEFAULT_PHONE_COUNTRY_CODE

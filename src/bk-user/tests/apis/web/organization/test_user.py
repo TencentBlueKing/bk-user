@@ -848,28 +848,28 @@ class TestTenantUserBatchCreateAndPreviewApi:
     """测试快速录入（批量创建）用户 * 预览 API"""
 
     @pytest.mark.usefixtures("_init_tenant_users_depts")
-    def test_preview_with_blank_custom_fields(
+    def test_preview_optional_custom_fields_and_trailing_separator(
         self, api_client, random_tenant, random_tenant_custom_fields, full_local_data_source
     ):
         company = TenantDepartment.objects.get(data_source_department__name="公司", tenant=random_tenant)
         url = reverse(
             "organization.tenant_user.batch_create_preview", kwargs={"data_source_id": full_local_data_source.id}
         )
-        data = {"user_infos": ["star, Star, star@m.com, , , 北京, "], "department_id": company.id}
+        age, gender, region, hobbies = random_tenant_custom_fields
+        TenantUserCustomField.objects.filter(pk=age.pk).update(required=False, default=0)
+        TenantUserCustomField.objects.filter(pk=gender.pk).update(required=False, default="")
+        TenantUserCustomField.objects.filter(pk=hobbies.pk).update(required=False, default=[])
+
+        # 必填仅剩 username / full_name / email / region，且兼容行尾多余分隔符
+        data = {"user_infos": ["star, Star, star@m.com, 北京,"], "department_id": company.id}
         resp = api_client.post(url, data=data)
         assert resp.status_code == status.HTTP_200_OK
-        age, gender, region, hobbies = random_tenant_custom_fields
         assert resp.data[0]["extras"] == {
             age.name: 0,
-            gender.name: "male",
+            gender.name: "",
             region.name: "北京",
-            hobbies.name: ["singing", "reading"],
+            hobbies.name: [],
         }
-
-        TenantUserCustomField.objects.filter(pk=hobbies.pk).update(default=[])
-        resp = api_client.post(url, data=data)
-        assert resp.status_code == status.HTTP_400_BAD_REQUEST
-        assert "字段 爱好 必须填值" in resp.data["message"]
 
     @pytest.fixture
     def raw_user_infos(self) -> List[str]:
