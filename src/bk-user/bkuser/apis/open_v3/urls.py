@@ -33,6 +33,11 @@ _user_patterns = [
     ),
     path("users/<str:id>/leaders/", views.TenantUserLeaderListApi.as_view(), name="open_v3.tenant_user.leader.list"),
     path(
+        "users/<str:id>/virtual-users/",
+        views.TenantUserVirtualUserListApi.as_view(),
+        name="open_v3.tenant_user.virtual_user.list",
+    ),
+    path(
         "users/-/sensitive-infos/",
         views.TenantUserSensitiveInfoListApi.as_view(),
         name="open_v3.tenant_user.sensitive_info.list",

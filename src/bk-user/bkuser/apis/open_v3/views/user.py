@@ -43,13 +43,14 @@ from bkuser.apis.open_v3.serializers.user import (
     VirtualUserLookupInputSLZ,
     VirtualUserLookupOutputSLZ,
 )
+from bkuser.apps.data_source.cache import DataSourceCache
 from bkuser.apps.data_source.models import (
     DataSourceDepartment,
     DataSourceDepartmentUserRelation,
     DataSourceUserLeaderRelation,
 )
 from bkuser.apps.tenant.constants import UserLookupFieldEnum
-from bkuser.apps.tenant.models import TenantDepartment, TenantUser
+from bkuser.apps.tenant.models import TenantDepartment, TenantUser, VirtualUserOwnerRelation
 from bkuser.biz.organization import DataSourceDepartmentHandler
 from bkuser.biz.tenant import TenantUserDisplayNameHandler, TenantUserHandler
 
@@ -247,6 +248,58 @@ class TenantUserLeaderListApi(OpenApiCommonMixin, generics.ListAPIView):
                         tenant_users
                     ),
                     "login_name_map": TenantUserHandler.batch_get_login_name(tenant_users),
+                },
+            ).data
+        )
+
+
+class TenantUserVirtualUserListApi(OpenApiCommonMixin, generics.ListAPIView):
+    """
+    根据用户 bk_username 获取用户负责的虚拟用户列表信息
+    """
+
+    pagination_class = None
+
+    serializer_class = VirtualUserListOutputSLZ
+
+    def get_queryset(self) -> QuerySet[TenantUser]:
+        # 虚拟账号的责任人可为本租户实名用户或协同实名用户，需覆盖所有 REAL 类型数据源
+        tenant_user = get_object_or_404(
+            TenantUser.objects.filter(tenant_id=self.tenant_id, data_source_id__in=DataSourceCache.real_ids()),
+            id=self.kwargs["id"],
+        )
+
+        virtual_user_ids = list(
+            VirtualUserOwnerRelation.objects.filter(owner=tenant_user).values_list("tenant_user_id", flat=True)
+        )
+        if not virtual_user_ids:
+            return TenantUser.objects.none()
+
+        return (
+            TenantUser.objects.filter(
+                id__in=virtual_user_ids, tenant_id=self.tenant_id, data_source_id=self.virtual_data_source_id
+            )
+            .select_related("data_source_user")
+            .order_by("id")
+        )
+
+    @swagger_auto_schema(
+        tags=["open_v3.user"],
+        operation_id="list_owner_virtual_user",
+        operation_description="查询用户负责的虚拟用户列表",
+        responses={status.HTTP_200_OK: VirtualUserListOutputSLZ(many=True)},
+    )
+    def get(self, request, *args, **kwargs):
+        virtual_users = self.get_queryset()
+
+        return Response(
+            VirtualUserListOutputSLZ(
+                virtual_users,
+                many=True,
+                context={
+                    "display_name_map": TenantUserDisplayNameHandler.batch_generate_tenant_user_display_name(
+                        virtual_users
+                    ),
                 },
             ).data
         )
