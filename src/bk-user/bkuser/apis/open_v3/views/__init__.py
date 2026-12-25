@@ -36,6 +36,7 @@ from .user import (
     TenantUserLookupApi,
     TenantUserRetrieveApi,
     TenantUserSensitiveInfoListApi,
+    TenantUserVirtualUserListApi,
     VirtualUserListApi,
     VirtualUserLookupApi,
 )
@@ -46,6 +47,7 @@ __all__ = [
     "TenantUserRetrieveApi",
     "TenantUserDepartmentListApi",
     "TenantUserLeaderListApi",
+    "TenantUserVirtualUserListApi",
     "TenantUserListApi",
     "TenantUserSensitiveInfoListApi",
     "TenantUserContactProfileListApi",

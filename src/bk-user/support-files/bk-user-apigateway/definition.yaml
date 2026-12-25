@@ -101,3 +101,7 @@ grant_permissions:
     grant_dimension: "resource"
     resource_names:
       - "retrieve_user"
+  - bk_app_code: "bk_auth"
+    grant_dimension: "resource"
+    resource_names:
+      - "list_owner_virtual_user"
