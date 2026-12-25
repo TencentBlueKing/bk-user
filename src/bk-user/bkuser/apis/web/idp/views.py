@@ -16,6 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 
 from django.db import transaction
+from django.utils.translation import gettext_lazy as _
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
@@ -271,7 +272,11 @@ class IdpStatusUpdateApi(CurrentUserTenantMixin, ExcludePatchAPIViewMixin, gener
     )
     def put(self, request, *args, **kwargs):
         idp = self.get_object()
-        idp.status = IdpStatus.DISABLED if idp.status == IdpStatus.ENABLED else IdpStatus.ENABLED
+        target_status = IdpStatus.DISABLED if idp.status == IdpStatus.ENABLED else IdpStatus.ENABLED
+        if target_status == IdpStatus.ENABLED and not IdpDataSourceRelationHandler.get_real_match_rules(idp):
+            raise error_codes.VALIDATION_ERROR.f(_("认证源尚未配置生效数据源，无法启用"))
+
+        idp.status = target_status
         idp.updater = request.user.username
         idp.save(update_fields=["status", "updater", "updated_at"])
 

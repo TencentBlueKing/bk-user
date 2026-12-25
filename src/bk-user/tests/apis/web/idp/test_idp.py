@@ -419,27 +419,50 @@ class TestIdpUpdateApi:
         assert {r["data_source_id"] for r in detail.data["data_source_match_rules"]} == relation_ds_ids
 
     def test_update_rejects_empty_data_source_match_rules(self, api_client, wecom_idp, wecom_plugin_cfg):
-        # 产品约定：更新时生效范围也不允许为空（含停用态）
+        # 启用态不允许清空生效范围
         before_ds_ids = set(
             IdpDataSourceRelation.objects.filter(idp=wecom_idp).values_list("data_source_id", flat=True)
         )
-        for idp_status in (IdpStatus.ENABLED, IdpStatus.DISABLED):
-            resp = api_client.put(
-                reverse("idp.retrieve_update_destroy", kwargs={"id": wecom_idp.id}),
-                data={
-                    "name": wecom_idp.name,
-                    "status": idp_status,
-                    "plugin_config": wecom_plugin_cfg,
-                    "data_source_match_rules": [],
-                },
-            )
-            assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        resp = api_client.put(
+            reverse("idp.retrieve_update_destroy", kwargs={"id": wecom_idp.id}),
+            data={
+                "name": wecom_idp.name,
+                "status": IdpStatus.ENABLED,
+                "plugin_config": wecom_plugin_cfg,
+                "data_source_match_rules": [],
+            },
+        )
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert "启用认证源时，数据源匹配规则不能为空" in resp.data["message"]
 
         # 关系未被清空
         after_ds_ids = set(
             IdpDataSourceRelation.objects.filter(idp=wecom_idp).values_list("data_source_id", flat=True)
         )
         assert after_ds_ids == before_ds_ids
+
+    def test_update_allows_empty_data_source_match_rules_when_disabled(self, api_client, wecom_idp, wecom_plugin_cfg):
+        # 停用态允许清空生效范围，认证源保留为孤儿态
+        resp = api_client.put(
+            reverse("idp.retrieve_update_destroy", kwargs={"id": wecom_idp.id}),
+            data={
+                "name": wecom_idp.name,
+                "status": IdpStatus.DISABLED,
+                "plugin_config": wecom_plugin_cfg,
+                "data_source_match_rules": [],
+            },
+        )
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
+
+        wecom_idp.refresh_from_db()
+        assert wecom_idp.status == IdpStatus.DISABLED
+        assert not IdpDataSourceRelation.objects.filter(idp=wecom_idp).exists()
+
+        detail = api_client.get(reverse("idp.retrieve_update_destroy", kwargs={"id": wecom_idp.id}))
+        assert detail.data["data_source_match_rules"] == []
+
+        idp_list = api_client.get(reverse("idp.list_create"))
+        assert wecom_idp.id in [item["id"] for item in idp_list.data]
 
     def test_update_with_invalid_plugin_config(self, api_client, wecom_idp):
         resp = api_client.put(
@@ -590,6 +613,18 @@ class TestIdpStatusUpdateApi:
         # 再次切换，变成可用
         assert api_client.put(url).data["status"] == IdpStatus.ENABLED
 
+    def test_enable_orphan_idp_rejected(self, api_client, wecom_idp):
+        wecom_idp.status = IdpStatus.DISABLED
+        wecom_idp.save(update_fields=["status"])
+        IdpDataSourceRelation.objects.filter(idp=wecom_idp).delete()
+
+        resp = api_client.put(reverse("idp.update_status", kwargs={"id": wecom_idp.id}))
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert "认证源尚未配置生效数据源，无法启用" in resp.data["message"]
+        wecom_idp.refresh_from_db()
+        assert wecom_idp.status == IdpStatus.DISABLED
+
 
 class TestLocalIdpApi:
     """本地账密认证源与其它认证源共用通用接口，仅生效范围与插件配置有特殊处理"""
@@ -677,3 +712,54 @@ class TestLocalIdpApi:
         assert resp.status_code == status.HTTP_200_OK
         assert resp.data["status"] == IdpStatus.DISABLED
         assert Idp.objects.get(id=idp_id).status == IdpStatus.DISABLED
+
+    def test_update_rejects_empty_scope_when_enabled(self, api_client, random_tenant, bare_local_data_source):
+        """本地认证源启用态不允许清空生效范围"""
+        payload = self._build_payload([bare_local_data_source])
+        resp = api_client.post(reverse("idp.list_create"), data=payload)
+        assert resp.status_code == status.HTTP_201_CREATED
+        idp_id = resp.data["id"]
+
+        payload["status"] = IdpStatus.ENABLED
+        payload["data_source_match_rules"] = []
+        resp = api_client.put(reverse("idp.retrieve_update_destroy", kwargs={"id": idp_id}), data=payload)
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert "启用认证源时，数据源匹配规则不能为空" in resp.data["message"]
+        assert list(IdpDataSourceRelation.objects.filter(idp_id=idp_id).values_list("data_source_id", flat=True)) == [
+            bare_local_data_source.id
+        ]
+        assert Idp.objects.get(id=idp_id).plugin_config["data_source_ids"] == [bare_local_data_source.id]
+
+    def test_disable_and_clear_scope_allows_disabling_data_source_password(
+        self, api_client, random_tenant, bare_local_data_source, local_ds_plugin_cfg
+    ):
+        """停用本地认证源并清空生效范围后，允许关闭对应本地数据源的密码功能"""
+        payload = self._build_payload([bare_local_data_source])
+        resp = api_client.post(reverse("idp.list_create"), data=payload)
+        assert resp.status_code == status.HTTP_201_CREATED
+        idp_id = resp.data["id"]
+
+        payload["status"] = IdpStatus.DISABLED
+        payload["data_source_match_rules"] = []
+        resp = api_client.put(reverse("idp.retrieve_update_destroy", kwargs={"id": idp_id}), data=payload)
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
+
+        idp = Idp.objects.get(id=idp_id)
+        assert idp.status == IdpStatus.DISABLED
+        assert idp.plugin_config["data_source_ids"] == []
+        assert not IdpDataSourceRelation.objects.filter(idp_id=idp_id).exists()
+
+        detail = api_client.get(reverse("idp.retrieve_update_destroy", kwargs={"id": idp_id}))
+        assert detail.data["data_source_match_rules"] == []
+        idp_list = api_client.get(reverse("idp.list_create"))
+        assert idp_id in [item["id"] for item in idp_list.data]
+
+        local_ds_plugin_cfg["enable_password"] = False
+        resp = api_client.put(
+            reverse("data_source.retrieve_update_destroy", kwargs={"id": bare_local_data_source.id}),
+            data={"name": bare_local_data_source.name, "plugin_config": local_ds_plugin_cfg},
+        )
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
+        bare_local_data_source.refresh_from_db()
+        assert bare_local_data_source.get_plugin_cfg().enable_password is False

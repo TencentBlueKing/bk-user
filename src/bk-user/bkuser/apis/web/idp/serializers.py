@@ -145,6 +145,9 @@ def _validate_data_source_match_rules(
     tenant_id: str, plugin_id: str, data_source_match_rules: List[Dict[str, Any]]
 ) -> None:
     """校验认证源的数据源匹配规则"""
+    if not data_source_match_rules:
+        return
+
     _validate_duplicate_data_source_match_rules(data_source_match_rules)
 
     if plugin_id == BuiltinIdpPluginEnum.LOCAL:
@@ -248,7 +251,7 @@ class IdpUpdateInputSLZ(serializers.Serializer):
     status = serializers.ChoiceField(help_text="认证源状态", choices=IdpStatus.get_choices())
     plugin_config = serializers.JSONField(help_text="认证源插件配置")
     data_source_match_rules = serializers.ListField(
-        help_text="数据源匹配规则", child=DataSourceMatchRuleSLZ(), allow_empty=False
+        help_text="数据源匹配规则", child=DataSourceMatchRuleSLZ(), allow_empty=True
     )
 
     def validate_name(self, name: str) -> str:
@@ -272,6 +275,9 @@ class IdpUpdateInputSLZ(serializers.Serializer):
             raise ValidationError(_("认证源插件配置不合法：{}").format(stringify_pydantic_error(e)))
 
     def validate(self, attrs: Dict[str, Any]) -> Dict[str, Any]:
+        if attrs["status"] == IdpStatus.ENABLED and not attrs["data_source_match_rules"]:
+            raise ValidationError(_("启用认证源时，数据源匹配规则不能为空"))
+
         plugin_id = self.context["plugin_id"]
         _validate_data_source_match_rules(self.context["tenant_id"], plugin_id, attrs["data_source_match_rules"])
 
