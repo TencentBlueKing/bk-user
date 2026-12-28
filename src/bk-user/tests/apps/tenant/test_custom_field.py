@@ -15,10 +15,13 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
+from importlib import import_module
+
 import pytest
 from bkuser.apps.tenant import custom_field
 from bkuser.apps.tenant.constants import UserFieldDataType
 from bkuser.apps.tenant.models import TenantUserCustomField
+from django.apps import apps
 
 
 @pytest.mark.parametrize(
@@ -105,3 +108,21 @@ def test_is_empty_value_true(value):
 @pytest.mark.parametrize("value", [0, 0.0, "0", "abc", ["a"]])
 def test_is_empty_value_false(value):
     assert custom_field.is_empty_value(value) is False
+
+
+@pytest.mark.django_db
+def test_deduplicate_multi_enum_default_migration(random_tenant):
+    migration = import_module("bkuser.apps.tenant.migrations.0014_deduplicate_multi_enum_custom_field_default")
+    field = TenantUserCustomField.objects.create(
+        tenant=random_tenant,
+        name="legacy_hobbies",
+        display_name="历史爱好",
+        data_type=UserFieldDataType.MULTI_ENUM,
+        default=["a", "a", "b", "a"],
+        options=[{"id": "a", "value": "甲"}, {"id": "b", "value": "乙"}],
+    )
+
+    migration.forwards_func(apps, None)
+    field.refresh_from_db()
+    assert field.default == ["a", "b"]
+    assert custom_field.CustomFieldValueParser(field).parse_text(None) == ["a", "b"]
