@@ -763,3 +763,37 @@ class TestLocalIdpApi:
         assert resp.status_code == status.HTTP_204_NO_CONTENT
         bare_local_data_source.refresh_from_db()
         assert bare_local_data_source.get_plugin_cfg().enable_password is False
+
+    def test_rebind_and_reenable_after_clearing_scope(
+        self, api_client, random_tenant, bare_local_data_source, local_ds_plugin, local_ds_plugin_cfg
+    ):
+        """停用本地认证源并清空生效范围后，重新绑定已开启密码功能的数据源并启用可恢复"""
+        payload = self._build_payload([bare_local_data_source])
+        resp = api_client.post(reverse("idp.list_create"), data=payload)
+        assert resp.status_code == status.HTTP_201_CREATED
+        idp_id = resp.data["id"]
+
+        # 停用并清空生效范围
+        payload["status"] = IdpStatus.DISABLED
+        payload["data_source_match_rules"] = []
+        resp = api_client.put(reverse("idp.retrieve_update_destroy", kwargs={"id": idp_id}), data=payload)
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
+
+        # 新建另一个已开启密码功能的本地实名数据源并重新绑定、启用
+        new_data_source = DataSource.objects.create(
+            owner_tenant_id=random_tenant.id,
+            name="本地数据源 2",
+            type=DataSourceTypeEnum.REAL,
+            plugin=local_ds_plugin,
+            plugin_config=LocalDataSourcePluginConfig(**local_ds_plugin_cfg),
+        )
+        rebind_payload = self._build_payload([new_data_source], name=payload["name"], status=IdpStatus.ENABLED)
+        resp = api_client.put(reverse("idp.retrieve_update_destroy", kwargs={"id": idp_id}), data=rebind_payload)
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
+
+        idp = Idp.objects.get(id=idp_id)
+        assert idp.status == IdpStatus.ENABLED
+        assert list(IdpDataSourceRelation.objects.filter(idp_id=idp_id).values_list("data_source_id", flat=True)) == [
+            new_data_source.id
+        ]
+        assert idp.plugin_config["data_source_ids"] == [new_data_source.id]

@@ -273,7 +273,7 @@ class IdpStatusUpdateApi(CurrentUserTenantMixin, ExcludePatchAPIViewMixin, gener
     def put(self, request, *args, **kwargs):
         idp = self.get_object()
         target_status = IdpStatus.DISABLED if idp.status == IdpStatus.ENABLED else IdpStatus.ENABLED
-        if target_status == IdpStatus.ENABLED and not IdpDataSourceRelationHandler.get_real_match_rules(idp):
+        if target_status == IdpStatus.ENABLED and not IdpDataSourceRelationHandler.has_real_relation(idp):
             raise error_codes.VALIDATION_ERROR.f(_("认证源尚未配置生效数据源，无法启用"))
 
         idp.status = target_status

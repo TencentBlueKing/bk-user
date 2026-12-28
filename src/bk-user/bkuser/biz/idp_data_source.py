@@ -93,6 +93,11 @@ class IdpDataSourceRelationHandler:
         ]
 
     @staticmethod
+    def has_real_relation(idp: Idp) -> bool:
+        """检查认证源是否关联了实名数据源"""
+        return IdpDataSourceRelation.objects.filter(idp=idp, data_source__type=DataSourceTypeEnum.REAL).exists()
+
+    @staticmethod
     def has_duplicate_plugin_real_relation(owner_tenant_id: str, idp_plugin_id: str) -> bool:
         """针对实名数据源，每种 IDP 插件只允许一个 IDP；本方法用于新建时的唯一性校验。
 
