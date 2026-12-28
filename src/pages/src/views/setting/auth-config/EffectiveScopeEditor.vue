@@ -1,6 +1,7 @@
 <template>
   <Row :title="$t('生效范围')" class="!pb-[8px]">
     <bk-form-item
+      ref="scopeFormItemRef"
       :label="$t('数据源')"
       :required="props.required"
       property="data_source"
@@ -89,6 +90,7 @@ const emit = defineEmits<{
   unenabledChange: [hasUnenabled: boolean];
 }>();
 
+const scopeFormItemRef = ref();
 const router = useRouter();
 const editLeaveBefore = inject<() => Promise<boolean>>('editLeaveBefore');
 const { t } = useI18n();
@@ -101,6 +103,10 @@ const formRules = {
     trigger: 'change',
   }],
 };
+
+watch(() => props.required, (required) => {
+  if (!required) scopeFormItemRef.value?.clearValidate();
+});
 
 // 当前租户下的数据源：名称与密码规则启用状态均由 getCurrentTenant 的 data_sources 提供
 const tenantDataSources = ref<CurrentTenantData['data_sources']>([]);

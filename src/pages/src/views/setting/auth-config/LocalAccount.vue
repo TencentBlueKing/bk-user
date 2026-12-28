@@ -26,13 +26,13 @@
       <EffectiveScopeEditor
         v-model="formData.data_source_ids"
         local-only
-        :required="formData.enabled"
+        :required="!isEdit || formData.enabled"
         @change="handleChange"
         @unenabled-change="handleUnenabledChange"
       />
     </bk-form>
     <div class="footer">
-      <!-- 生效范围中存在未启用密码规则的数据源时拦截提交，停用账密时清空范围后可提交 -->
+      <!-- 生效范围中存在未启用密码规则的数据源时拦截提交，编辑态停用账密时清空范围后可提交 -->
       <bk-button
         theme="primary"
         class="mr8"
@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
 import { InfoBox } from 'bkui-vue';
-import { onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 import EffectiveScopeEditor from './EffectiveScopeEditor.vue';
 
@@ -90,6 +90,8 @@ const formData = reactive({
 
 const btnLoading = ref(false);
 
+const isEdit = computed(() => !!props.data?.id);
+
 const handleSubmit = async () => {
   try {
     const valid = await formRef.value?.validate?.().catch(() => false);
@@ -105,7 +107,7 @@ const handleSubmit = async () => {
         field_compare_rules: [{ source_field: 'id', target_field: 'id' }],
       })),
     };
-    if (props.data?.id) {
+    if (isEdit.value) {
       await putIdps({ ...params, id: props.data.id });
     } else {
       await postIdps({ ...params, plugin_id: 'local' });
@@ -150,12 +152,12 @@ let isInitialized = false;
 
 watch(formData, () => {
   if (!isInitialized) return;
-  isDisabled.value = props?.data?.id ? JSON.stringify(originalData) === JSON.stringify(formData) : false;
+  isDisabled.value = isEdit.value ? JSON.stringify(originalData) === JSON.stringify(formData) : false;
   window.changeInput = !isDisabled.value;
 }, { deep: true });
 
 onMounted(() => {
-  if (props.data?.id) {
+  if (isEdit.value) {
     // 从查看态传入的详情数据直接回填，避免重复请求
     formData.name = props.data.name ?? '';
     formData.enabled = props.data.status === 'enabled';
