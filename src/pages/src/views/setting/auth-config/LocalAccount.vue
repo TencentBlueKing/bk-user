@@ -26,12 +26,13 @@
       <EffectiveScopeEditor
         v-model="formData.data_source_ids"
         local-only
+        :required="formData.enabled"
         @change="handleChange"
         @unenabled-change="handleUnenabledChange"
       />
     </bk-form>
     <div class="footer">
-      <!-- 生效范围中存在未启用密码规则的数据源时始终拦截提交：后端对生效范围强校验，不区分认证源启停状态 -->
+      <!-- 生效范围中存在未启用密码规则的数据源时拦截提交，停用账密时清空范围后可提交 -->
       <bk-button
         theme="primary"
         class="mr8"
