@@ -266,45 +266,20 @@
                 <bk-overflow-title v-if="!item.isEdit" class="value" type="tips">
                   {{ getCustomFieldDisplay(item) }}
                 </bk-overflow-title>
-                <div v-else class="input-list w-[240px]">
-                  <bk-input
-                    v-if="item.data_type === CUSTOM_FIELD_DATA_TYPE.STRING"
-                    :class="{ 'custom-error': item.error && isCustomFieldEmpty(item) }"
-                    v-model="item.value"
-                    :maxlength="64"
-                    @blur="customBlur(item)"
-                    @input="handleInput(item)"
-                  />
-                  <bk-input
-                    v-else-if="item.data_type === CUSTOM_FIELD_DATA_TYPE.NUMBER"
-                    :class="{ 'custom-error': item.error && isCustomFieldEmpty(item) }"
-                    type="number"
-                    v-model="item.value"
-                    :max="4294967296"
-                    :min="0"
-                    @blur="customBlur(item)"
-                    @change="handleInput(item)"
-                  />
-                  <bk-select
-                    v-else
-                    :class="{ 'custom-select': item.error && isCustomFieldEmpty(item) }"
-                    v-model="item.value"
-                    :clearable="item.data_type === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM"
-                    :multiple="item.data_type === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM"
-                    @blur="customBlur(item)"
-                    @change="changeSelect(item)"
-                    @clear="clearSelect(item)">
-                    <bk-option
-                      v-for="(option, i) in item.options"
-                      :key="i"
-                      :id="option.id"
-                      :name="option.value">
-                    </bk-option>
-                  </bk-select>
-                  <span class="error-text" v-show="item.error && isCustomFieldEmpty(item)">
-                    {{ $t('必填项') }}
-                  </span>
-                </div>
+                <bk-form
+                  v-else
+                  :ref="setCustomFieldFormRef(item.name)"
+                  :model="item"
+                  :label-width="0"
+                  class="input-list w-[240px]">
+                  <CustomField
+                    :item="item"
+                    label=""
+                    property="value"
+                    :disabled="false"
+                    :required-message="$t('必填项')"
+                    :enable-leave-confirm="false" />
+                </bk-form>
                 <i
                   v-if="item.editable && !item.isEdit"
                   class="user-icon icon-edit"
@@ -455,8 +430,8 @@ import { emailEditable, OpenDialogSelect, OpenDialogType, phoneEditable  } from 
 import PhoneVerify from './PhoneVerify.vue';
 import WeChatBind from './social-media-account/wechat/WeChatBind.vue';
 
-import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
 import ChangePassword from '@/components/ChangePassword.vue';
+import CustomField from '@/components/custom-fields/custom-field.vue';
 import EditBlock from '@/components/edit-block.vue';
 import FieldItem from '@/components/field-item.vue';
 import InfoCard from '@/components/InfoCard.vue';
@@ -487,7 +462,6 @@ const userStore = useUser();
 const validate = useValidate();
 const {
   setValue: setCustomFieldValue,
-  isEmpty: isCustomFieldEmpty,
   getDisplayValue: getCustomFieldDisplay,
   getSubmitValue: getCustomFieldSubmit,
   resolveFields,
@@ -496,7 +470,6 @@ const currentNaturalUser = ref<CurrentNaturalUserData>({} as CurrentNaturalUserD
 
 type OperateExtrasCustomFields = (ExtrasCustomFields & {
   isEdit?: boolean
-  error?: boolean
 });
 
 type CurrentUserInfo = Omit<PersonalCenterUsersData, 'extras'> & {
@@ -531,6 +504,8 @@ const rules = {
   custom_email: [validate.required, validate.email],
 };
 const formRef = ref();
+type CustomFieldFormInstance = { validate: () => Promise<boolean> };
+const customFieldFormRefs = ref<Record<string, CustomFieldFormInstance>>({});
 // 保存修改后的extras数据
 const extrasList = ref<OperateExtrasCustomFields[]>([]);
 // 是否可以修改密码
@@ -546,35 +521,22 @@ const editExtra = (item: OperateExtrasCustomFields, index: number) => {
   nextTick(() => {
     const customInput = document.getElementsByClassName('custom-input')[index];
     const inputElement = customInput.getElementsByTagName('input')?.[0];
-    if (inputElement) {
-      inputElement.addEventListener('blur', () => {
-        customBlur(item);
-      });
-      inputElement.focus();
-    }
+    inputElement?.focus();
   });
 };
-// 失焦校验
-const customBlur = (item: OperateExtrasCustomFields) => {
-  item.error = item.required && isCustomFieldEmpty(item);
+
+const setCustomFieldFormRef = (name: string) => (instance: CustomFieldFormInstance | null) => {
+  if (instance) {
+    customFieldFormRefs.value[name] = instance;
+  }
 };
 
-const handleInput = (item: OperateExtrasCustomFields) => {
-  item.error = false;
-};
-// 改变枚举值
-const changeSelect = (item: OperateExtrasCustomFields) => {
-  item.value = item.value;
-  item.error = false;
-};
-
-const clearSelect = (item: OperateExtrasCustomFields) => {
-  item.error = true;
-};
 // 提交修改自定义字段
 const changeCustomFields = async (item: OperateExtrasCustomFields) => {
   try {
-    if (item.error) {
+    const form = customFieldFormRefs.value[item.name];
+    const valid = form ? await form.validate().catch(() => false) : true;
+    if (!valid) {
       return;
     }
     const params = {
@@ -645,7 +607,6 @@ const handleTimezoneEdit = () => {
 const cancelCustomFields = (item: OperateExtrasCustomFields, index: number) => {
   setCustomFieldValue(item, extrasList.value[index]?.value);
   item.isEdit = false;
-  item.error = false;
 };
 
 watch(() => currentUserInfo.value?.extras, (val) => {
@@ -1240,26 +1201,10 @@ onUnmounted(() => {
 
           .input-list {
             position: relative;
+            height: 32px;
 
-            .custom-error {
-              border: 1px solid #ea3636 !important;
-            }
-
-            .custom-select {
-              ::v-deep .bk-input {
-                border: 1px solid #ea3636 !important;
-              }
-            }
-
-            .error-text {
-              position: absolute;
-              top: 32px;
-              left: 0;
-              display: inline-block;
-              padding-top: 4px;
-              font-size: 12px;
-              line-height: 1;
-              color: #ea3636;
+            ::v-deep .bk-form-item {
+              margin-bottom: 0;
             }
           }
 

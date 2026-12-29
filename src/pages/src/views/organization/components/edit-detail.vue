@@ -110,7 +110,14 @@
           </bk-date-picker>
         </bk-form-item>
       </div>
-      <CustomFields :extras="formData.extras" :rules="rules" />
+      <CustomField
+        v-for="item in formData.extras"
+        :key="item.name"
+        :item="item"
+        :label="item.display_name"
+        :property="item.name"
+        :disabled="!item.manager_editable"
+      />
     </bk-form>
     <div class="footer">
       <bk-button theme="primary" @click="handleSubmit" :loading="isLoading" :disabled="isDisabled">
@@ -126,7 +133,7 @@
 <script setup lang="tsx">
 import { onMounted, reactive, ref, watch } from 'vue';
 
-import CustomFields from '@/components/custom-fields/index.vue';
+import CustomField from '@/components/custom-fields/custom-field.vue';
 import DisplayName from '@/components/display-name.vue';
 import LocalDatePicker from '@/components/LocalDatePicker.vue';
 import PhoneInput from '@/components/phoneInput.vue';
