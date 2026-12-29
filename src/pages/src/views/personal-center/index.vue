@@ -528,14 +528,16 @@ const editExtra = (item: OperateExtrasCustomFields, index: number) => {
 const setCustomFieldFormRef = (name: string) => (instance: CustomFieldFormInstance | null) => {
   if (instance) {
     customFieldFormRefs.value[name] = instance;
+    return;
   }
+  delete customFieldFormRefs.value[name];
 };
 
 // 提交修改自定义字段
 const changeCustomFields = async (item: OperateExtrasCustomFields) => {
   try {
     const form = customFieldFormRefs.value[item.name];
-    const valid = form ? await form.validate().catch(() => false) : true;
+    const valid = await form?.validate?.().catch(() => false) ?? false;
     if (!valid) {
       return;
     }

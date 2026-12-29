@@ -250,7 +250,7 @@ const handleSubmit = async () => {
     if (telError.value) return;
     isLoading.value = true;
     const { id, status, extras, departments, leaders, ...param } = formData;
-    // 按字段类型规范化空值，避免枚举提交 ''/[] 触发后端校验失败
+    // 按字段类型规范化空值：单选为空串，多选为空数组，保留数值 0
     const extraData = buildExtrasPayload(extras);
     await updateTenantsUserDetail(id, { ...param, extras: extraData });
     emit('updateUsers', t('更新成功'));
