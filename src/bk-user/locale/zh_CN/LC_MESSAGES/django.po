@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 15:10+0800\n"
+"POT-Creation-Date: 2026-12-25 16:56+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -260,8 +260,12 @@ msgid "本地认证源仅允许关联已启用密码功能的数据源，未启�
 msgstr "本地认证源仅允许关联已启用密码功能的数据源，未启用数据源：{}"
 
 #: bkuser/apis/web/idp/serializers.py:111
-msgid "{} 不符合认证源字段的命名规范：由 3-32 位字母、数字、下划线 (_)、连接符 (-) 字符组成，以字母开头并以字母或数字结尾"
-msgstr "{} 不符合认证源字段的命名规范：由 3-32 位字母、数字、下划线 (_)、连接符 (-) 字符组成，以字母开头并以字母或数字结尾"
+msgid ""
+"{} 不符合认证源字段的命名规范：由 3-32 位字母、数字、下划线 (_)、连接符 (-) "
+"字符组成，以字母开头并以字母或数字结尾"
+msgstr ""
+"{} 不符合认证源字段的命名规范：由 3-32 位字母、数字、下划线 (_)、连接符 (-) "
+"字符组成，以字母开头并以字母或数字结尾"
 
 #: bkuser/apis/web/idp/serializers.py:133
 msgid "匹配的数据源字段 {} 不属于用户自定义字段或内置字段"
@@ -271,26 +275,34 @@ msgstr "匹配的数据源字段 {} 不属于用户自定义字段或内置字�
 msgid "本地认证源的字段匹配规则固定为 id -> id"
 msgstr "本地认证源的字段匹配规则固定为 id -> id"
 
-#: bkuser/apis/web/idp/serializers.py:173
+#: bkuser/apis/web/idp/serializers.py:176
 msgid "当前租户下不存在 ID 为 {} 的实名数据源"
 msgstr "当前租户下不存在 ID 为 {} 的实名数据源"
 
-#: bkuser/apis/web/idp/serializers.py:192
+#: bkuser/apis/web/idp/serializers.py:195
 msgid "认证源插件不存在"
 msgstr "认证源插件不存在"
 
-#: bkuser/apis/web/idp/serializers.py:201
+#: bkuser/apis/web/idp/serializers.py:204
 msgid "{} 类型的认证源已存在"
 msgstr "{} 类型的认证源已存在"
 
-#: bkuser/apis/web/idp/serializers.py:206
+#: bkuser/apis/web/idp/serializers.py:209
 msgid "认证源插件 {} 不存在"
 msgstr "认证源插件 {} 不存在"
 
-#: bkuser/apis/web/idp/serializers.py:214
-#: bkuser/apis/web/idp/serializers.py:272
+#: bkuser/apis/web/idp/serializers.py:217
+#: bkuser/apis/web/idp/serializers.py:275
 msgid "认证源插件配置不合法：{}"
 msgstr "认证源插件配置不合法：{}"
+
+#: bkuser/apis/web/idp/serializers.py:279
+msgid "启用认证源时，数据源匹配规则不能为空"
+msgstr "启用认证源时，数据源匹配规则不能为空"
+
+#: bkuser/apis/web/idp/views.py:277
+msgid "认证源尚未配置生效数据源，无法启用"
+msgstr "认证源尚未配置生效数据源，无法启用"
 
 #: bkuser/apis/web/me/serializers.py:60
 #: bkuser/apis/web/virtual_user/serializers.py:55
@@ -398,29 +410,38 @@ msgstr "用户名：{} 自定义字段 {} 值 {} 不在可选项 {} 中"
 msgid "用户名 {} 重复"
 msgstr "用户名 {} 重复"
 
-#: bkuser/apis/web/organization/serializers/users.py:698
+#: bkuser/apis/web/organization/serializers/users.py:686
+msgid "字段 {} 的值 {} 重复，不满足唯一性要求"
+msgstr "字段 {} 的值 {} 重复，不满足唯一性要求"
+
+#: bkuser/apis/web/organization/serializers/users.py:708
 msgid "用户 ID {} 在当前租户中不存在"
 msgstr "用户 ID {} 在当前租户中不存在"
 
-#: bkuser/apis/web/organization/serializers/users.py:777
+#: bkuser/apis/web/organization/serializers/users.py:787
 msgid "用户 {} 不能设置为自己的直属上级"
 msgstr "用户 {} 不能设置为自己的直属上级"
 
-#: bkuser/apis/web/organization/serializers/users.py:797
+#: bkuser/apis/web/organization/serializers/users.py:807
 msgid "一次只能批量更新一个自定义字段"
 msgstr "一次只能批量更新一个自定义字段"
 
-#: bkuser/apis/web/organization/serializers/users.py:805
+#: bkuser/apis/web/organization/serializers/users.py:815
 msgid "请提供自定义字段 {} 的值"
 msgstr "请提供自定义字段 {} 的值"
 
-#: bkuser/apis/web/organization/serializers/users.py:813
+#: bkuser/apis/web/organization/serializers/users.py:823
 msgid "当前租户不存在管理员可编辑的自定义字段 {}"
 msgstr "当前租户不存在管理员可编辑的自定义字段 {}"
 
-#: bkuser/apis/web/organization/serializers/users.py:817
+#: bkuser/apis/web/organization/serializers/users.py:827
 msgid "不能在批量操作中修改设置了唯一性的自定义字段 {}"
 msgstr "不能在批量操作中修改设置了唯一性的自定义字段 {}"
+
+#: bkuser/apis/web/organization/serializers/users.py:831
+#: bkuser/biz/validators.py:184
+msgid "字段 {} 必须填值"
+msgstr "字段 {} 必须填值"
 
 #: bkuser/apis/web/organization/views/departments.py:291
 msgid "仅本地数据源支持更新部门"
@@ -670,11 +691,11 @@ msgstr "租户 ID {} 已被使用"
 
 #: bkuser/apis/web/platform_management/serializers.py:112
 msgid ""
-"{} 不符合 租户 ID 的命名规范：由 3-32 位小写字母、数字、连接符 (-) "
-"字符组成，以小写字母开头，小写字母或数字结尾，不支持出现两个连续的连接符 (--)"
+"{} 不符合 租户 ID 的命名规范：由 3-32 位小写字母、数字、连接符 (-) 字符组成，"
+"以小写字母开头，小写字母或数字结尾，不支持出现两个连续的连接符 (--)"
 msgstr ""
-"{} 不符合 租户 ID 的命名规范：由 3-32 位小写字母、数字、连接符 (-) "
-"字符组成，以小写字母开头，小写字母或数字结尾，不支持出现两个连续的连接符 (--)"
+"{} 不符合 租户 ID 的命名规范：由 3-32 位小写字母、数字、连接符 (-) 字符组成，"
+"以小写字母开头，小写字母或数字结尾，不支持出现两个连续的连接符 (--)"
 
 #: bkuser/apis/web/platform_management/serializers.py:125
 msgid "密码不符合密码规则：{}"
@@ -728,79 +749,93 @@ msgstr "多选枚举类型自定义字段 默认值 必须是 列表类型"
 msgid "多选枚举默认值 {} 不是可选值 {} 的子集"
 msgstr "多选枚举默认值 {} 不是可选值 {} 的子集"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:130
+#: bkuser/apis/web/tenant_setting/serializers.py:84
+msgid "唯一性字段不支持设置默认值"
+msgstr "唯一性字段不支持设置默认值"
+
+#: bkuser/apis/web/tenant_setting/serializers.py:88
+msgid "字符串类型自定义字段 默认值 必须是字符串"
+msgstr "字符串类型自定义字段 默认值 必须是字符串"
+
+#: bkuser/apis/web/tenant_setting/serializers.py:96
+msgid "数字类型自定义字段 默认值 {} 不是合法数字"
+msgstr "数字类型自定义字段 默认值 {} 不是合法数字"
+
+#: bkuser/apis/web/tenant_setting/serializers.py:154
 msgid "字段名称 {} 已存在"
 msgstr "字段名称 {} 已存在"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:133
+#: bkuser/apis/web/tenant_setting/serializers.py:157
 msgid "字段名称 {} 与内置字段冲突"
 msgstr "字段名称 {} 与内置字段冲突"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:139
+#: bkuser/apis/web/tenant_setting/serializers.py:163
 msgid "英文标识 {} 已存在"
 msgstr "英文标识 {} 已存在"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:142
+#: bkuser/apis/web/tenant_setting/serializers.py:166
 msgid "英文标识 {} 与内置字段冲突"
 msgstr "英文标识 {} 与内置字段冲突"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:152
+#: bkuser/apis/web/tenant_setting/serializers.py:176
 msgid "枚举类型字段不支持设置唯一性"
 msgstr "枚举类型字段不支持设置唯一性"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:169
+#: bkuser/apis/web/tenant_setting/serializers.py:191
 msgid "设置为在个人中心可编辑的字段必须也设置可见"
 msgstr "设置为在个人中心可编辑的字段必须也设置可见"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:177
-msgid "字段迁移映射必须是字典类型，格式为：{被删除的枚举 ID: 迁移目标值枚举 ID}"
-msgstr "字段迁移映射必须是字典类型，格式为：{被删除的枚举 ID: 迁移目标值枚举 ID}"
+#: bkuser/apis/web/tenant_setting/serializers.py:199
+msgid ""
+"字段迁移映射必须是字典类型，格式为：{被删除的枚举 ID: 迁移目标值枚举 ID}"
+msgstr ""
+"字段迁移映射必须是字典类型，格式为：{被删除的枚举 ID: 迁移目标值枚举 ID}"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:181
+#: bkuser/apis/web/tenant_setting/serializers.py:203
 msgid "枚举选项没有修改，无需配置字段迁移映射"
 msgstr "枚举选项没有修改，无需配置字段迁移映射"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:186
+#: bkuser/apis/web/tenant_setting/serializers.py:208
 msgid "被删除的枚举项 {} 均需要配置字段迁移映射"
 msgstr "被删除的枚举项 {} 均需要配置字段迁移映射"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:190
+#: bkuser/apis/web/tenant_setting/serializers.py:212
 msgid "字段迁移映射的目标值 {} 不在新的枚举选项中"
 msgstr "字段迁移映射的目标值 {} 不在新的枚举选项中"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:207
+#: bkuser/apis/web/tenant_setting/serializers.py:229
 msgid "展示用名称 {} 已存在"
 msgstr "展示用名称 {} 已存在"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:210
+#: bkuser/apis/web/tenant_setting/serializers.py:232
 msgid "展示用名称 {} 与内置字段冲突"
 msgstr "展示用名称 {} 与内置字段冲突"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:240
+#: bkuser/apis/web/tenant_setting/serializers.py:263
 msgid "枚举选项 ID 必须是数字，值 {} 不合法"
 msgstr "枚举选项 ID 必须是数字，值 {} 不合法"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:289
+#: bkuser/apis/web/tenant_setting/serializers.py:312
 msgid "表达式中至少需要填入一个字段"
 msgstr "表达式中至少需要填入一个字段"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:292
+#: bkuser/apis/web/tenant_setting/serializers.py:315
 msgid "表达式中字段个数不能超过 3 个"
 msgstr "表达式中字段个数不能超过 3 个"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:295
+#: bkuser/apis/web/tenant_setting/serializers.py:318
 msgid "表达式中字段不能重复"
 msgstr "表达式中字段不能重复"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:300
+#: bkuser/apis/web/tenant_setting/serializers.py:323
 msgid "表达式中非字段部分的字符数不能超过 16 个"
 msgstr "表达式中非字段部分的字符数不能超过 16 个"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:316
+#: bkuser/apis/web/tenant_setting/serializers.py:339
 msgid "表达式中存在无效字段：{}"
 msgstr "表达式中存在无效字段：{}"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:320
+#: bkuser/apis/web/tenant_setting/serializers.py:343
 msgid "表达式中必须存在唯一字段"
 msgstr "表达式中必须存在唯一字段"
 
@@ -1345,12 +1380,20 @@ msgid "超过发送次数限制"
 msgstr "超过发送次数限制"
 
 #: bkuser/biz/validators.py:46
-msgid "{} 不符合 用户名 的命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接符 (-) 字符组成，以字母或数字开头及结尾"
-msgstr "{} 不符合 用户名 的命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接符 (-) 字符组成，以字母或数字开头及结尾"
+msgid ""
+"{} 不符合 用户名 的命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接"
+"符 (-) 字符组成，以字母或数字开头及结尾"
+msgstr ""
+"{} 不符合 用户名 的命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接"
+"符 (-) 字符组成，以字母或数字开头及结尾"
 
 #: bkuser/biz/validators.py:55
-msgid "{} 不符合 自定义字段 的命名规范：由 3-32 位字母、数字、下划线 (_) 字符组成，以字母开头，字母或数字结尾"
-msgstr "{} 不符合 自定义字段 的命名规范：由 3-32 位字母、数字、下划线 (_) 字符组成，以字母开头，字母或数字结尾"
+msgid ""
+"{} 不符合 自定义字段 的命名规范：由 3-32 位字母、数字、下划线 (_) 字符组成，"
+"以字母开头，字母或数字结尾"
+msgstr ""
+"{} 不符合 自定义字段 的命名规范：由 3-32 位字母、数字、下划线 (_) 字符组成，"
+"以字母开头，字母或数字结尾"
 
 #: bkuser/biz/validators.py:66
 msgid "Logo 文件只能为 png 或 jpg 格式"
@@ -1376,47 +1419,43 @@ msgstr "新密码不能与近 {} 次使用的密码相同"
 msgid "租户名 {} 已存在"
 msgstr "租户名 {} 已存在"
 
-#: bkuser/biz/validators.py:142
+#: bkuser/biz/validators.py:145
 msgid "字段 {} 的值 {} 不是合法数字"
 msgstr "字段 {} 的值 {} 不是合法数字"
 
-#: bkuser/biz/validators.py:149
+#: bkuser/biz/validators.py:152
 msgid "字段 {} 的值 {} 不是可选项之一"
 msgstr "字段 {} 的值 {} 不是可选项之一"
 
-#: bkuser/biz/validators.py:156
+#: bkuser/biz/validators.py:159
 msgid "多选枚举类型自定义字段值必须是非空列表"
 msgstr "多选枚举类型自定义字段值必须是非空列表"
 
-#: bkuser/biz/validators.py:159
+#: bkuser/biz/validators.py:162
 msgid "字段 {} 的值 {} 不是可选项的子集"
 msgstr "字段 {} 的值 {} 不是可选项的子集"
 
-#: bkuser/biz/validators.py:162
+#: bkuser/biz/validators.py:165
 msgid "字段 {} 的值 {} 中存在重复值"
 msgstr "字段 {} 的值 {} 中存在重复值"
 
-#: bkuser/biz/validators.py:169
+#: bkuser/biz/validators.py:172
 msgid "字段 {} 的值 {} 不是字符串类型"
 msgstr "字段 {} 的值 {} 不是字符串类型"
 
-#: bkuser/biz/validators.py:173
+#: bkuser/biz/validators.py:176
 msgid "字段类型 {} 不被支持"
 msgstr "字段类型 {} 不被支持"
 
-#: bkuser/biz/validators.py:181
-msgid "字段 {} 必须填值"
-msgstr "字段 {} 必须填值"
-
-#: bkuser/biz/validators.py:190
+#: bkuser/biz/validators.py:193
 msgid "字段 {} 的值 {} 不满足唯一性要求"
 msgstr "字段 {} 的值 {} 不满足唯一性要求"
 
-#: bkuser/biz/validators.py:203
+#: bkuser/biz/validators.py:206
 msgid "当前用户无可编辑的租户自定义字段"
 msgstr "当前用户无可编辑的租户自定义字段"
 
-#: bkuser/biz/validators.py:208
+#: bkuser/biz/validators.py:211
 msgid "提供的自定义字段数据与租户自定义字段不匹配"
 msgstr "提供的自定义字段数据与租户自定义字段不匹配"
 
@@ -1909,8 +1948,10 @@ msgid "LDAP 数据源"
 msgstr "LDAP 数据源"
 
 #: bkuser/plugins/general/constants.py:50
-msgid "请求参数有误，请检查 API 路径和查询参数是否正确，并确保符合 API 文档的要求"
-msgstr "请求参数有误，请检查 API 路径和查询参数是否正确，并确保符合 API 文档的要求"
+msgid ""
+"请求参数有误，请检查 API 路径和查询参数是否正确，并确保符合 API 文档的要求"
+msgstr ""
+"请求参数有误，请检查 API 路径和查询参数是否正确，并确保符合 API 文档的要求"
 
 #: bkuser/plugins/general/constants.py:51
 msgid "API 认证失败，请检查认证配置下的认证凭据是否正确"
@@ -1925,8 +1966,12 @@ msgid "请求的资源未找到，请检查服务地址与 API 路径是否正�
 msgstr "请求的资源未找到，请检查服务地址与 API 路径是否正确"
 
 #: bkuser/plugins/general/constants.py:54
-msgid "GET 请求被拒绝，服务地址与 API 路径不正确或 API 未实现 GET 请求，请确保 API 已按照文档实现"
-msgstr "GET 请求被拒绝，服务地址与 API 路径不正确或 API 未实现 GET 请求，请确保 API 已按照文档实现"
+msgid ""
+"GET 请求被拒绝，服务地址与 API 路径不正确或 API 未实现 GET 请求，请确保 API "
+"已按照文档实现"
+msgstr ""
+"GET 请求被拒绝，服务地址与 API 路径不正确或 API 未实现 GET 请求，请确保 API "
+"已按照文档实现"
 
 #: bkuser/plugins/general/constants.py:55
 msgid "请求过于频繁，请检查实现的 API 是否添加了频率限制，并稍后再试"
@@ -1949,24 +1994,32 @@ msgid "API 无响应或超时，请检查实现的 API 服务是否正常运行"
 msgstr "API 无响应或超时，请检查实现的 API 服务是否正常运行"
 
 #: bkuser/plugins/general/constants.py:60
-msgid "API 请求未到达，请检查用户管理服务与实现的 API 服务之间网络是否联通，API 服务是否能正确响应"
-msgstr "API 请求未到达，请检查用户管理服务与实现的 API 服务之间网络是否联通，API 服务是否能正确响应"
+msgid ""
+"API 请求未到达，请检查用户管理服务与实现的 API 服务之间网络是否联通，API 服务"
+"是否能正确响应"
+msgstr ""
+"API 请求未到达，请检查用户管理服务与实现的 API 服务之间网络是否联通，API 服务"
+"是否能正确响应"
 
 #: bkuser/plugins/general/constants.py:69
 msgid "蓝鲸网关"
 msgstr "蓝鲸网关"
 
 #: bkuser/plugins/general/http.py:81
-msgid "实现的 API 服务异常，请检查实现的 API 服务是否正常或通过日志排查问题原因"
-msgstr "实现的 API 服务异常，请检查实现的 API 服务是否正常或通过日志排查问题原因"
+msgid ""
+"实现的 API 服务异常，请检查实现的 API 服务是否正常或通过日志排查问题原因"
+msgstr ""
+"实现的 API 服务异常，请检查实现的 API 服务是否正常或通过日志排查问题原因"
 
 #: bkuser/plugins/general/http.py:85
 msgid "请求异常，请检查 API 路径和查询参数是否正确，并确保符合 API 文档的要求"
 msgstr "请求异常，请检查 API 路径和查询参数是否正确，并确保符合 API 文档的要求"
 
 #: bkuser/plugins/general/http.py:123 bkuser/plugins/general/http.py:180
-msgid "请求数据源 API {} 参数 {} 异常，状态码：{}，可能原因是：{}，响应内容：{}"
-msgstr "请求数据源 API {} 参数 {} 异常，状态码：{}，可能原因是：{}，响应内容：{}"
+msgid ""
+"请求数据源 API {} 参数 {} 异常，状态码：{}，可能原因是：{}，响应内容：{}"
+msgstr ""
+"请求数据源 API {} 参数 {} 异常，状态码：{}，可能原因是：{}，响应内容：{}"
 
 #: bkuser/plugins/general/http.py:136 bkuser/plugins/general/http.py:193
 msgid "数据源 API {} 参数 {} 返回非 Json 格式，响应内容 {}"
@@ -1981,8 +2034,12 @@ msgid "服务地址格式不正确"
 msgstr "服务地址格式不正确"
 
 #: bkuser/plugins/general/plugin.py:95
-msgid "连接测试失败：无法建立连接或请求超时，请检查服务器地址与网络配置。异常信息：{}"
-msgstr "连接测试失败：无法建立连接或请求超时，请检查服务器地址与网络配置。异常信息：{}"
+msgid ""
+"连接测试失败：无法建立连接或请求超时，请检查服务器地址与网络配置。异常信息："
+"{}"
+msgstr ""
+"连接测试失败：无法建立连接或请求超时，请检查服务器地址与网络配置。异常信息："
+"{}"
 
 #: bkuser/plugins/general/plugin.py:105
 msgid "获取到的用户/部门数据为空，请检查数据源 API 服务"
@@ -2141,8 +2198,12 @@ msgid "待导入文件中必填字段 {} 存在空值"
 msgstr "待导入文件中必填字段 {} 存在空值"
 
 #: bkuser/plugins/local/parser.py:174
-msgid "用户名 {} 不符合命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接符 (-) 字符组成，以字母或数字开头及结尾"
-msgstr "用户名 {} 不符合命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接符 (-) 字符组成，以字母或数字开头及结尾"
+msgid ""
+"用户名 {} 不符合命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接符 "
+"(-) 字符组成，以字母或数字开头及结尾"
+msgstr ""
+"用户名 {} 不符合命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接符 "
+"(-) 字符组成，以字母或数字开头及结尾"
 
 #: bkuser/plugins/local/parser.py:180
 msgid "待导入文件中用户 {} 不能是自己的直接上级"

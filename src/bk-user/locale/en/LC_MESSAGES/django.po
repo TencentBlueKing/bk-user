@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 15:11+0800\n"
+"POT-Creation-Date: 2026-12-25 16:56+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -94,8 +94,8 @@ msgstr ""
 #: bkuser/apis/web/collaboration/serializers.py:196
 msgid "字段映射中的源字段 {} 和 目标字段 {} 的类型不一致"
 msgstr ""
-"The data type of source field {} and target field {} in the field mapping are"
-" inconsistent"
+"The data type of source field {} and target field {} in the field mapping "
+"are inconsistent"
 
 #: bkuser/apis/web/collaboration/serializers.py:205
 msgid "字段映射中的源字段 {} 和 目标字段 {} 的枚举值不一致"
@@ -303,49 +303,59 @@ msgstr ""
 "function enabled, data sources without it enabled: {}"
 
 #: bkuser/apis/web/idp/serializers.py:111
-msgid "{} 不符合认证源字段的命名规范：由 3-32 位字母、数字、下划线 (_)、连接符 (-) 字符组成，以字母开头并以字母或数字结尾"
+msgid ""
+"{} 不符合认证源字段的命名规范：由 3-32 位字母、数字、下划线 (_)、连接符 (-) "
+"字符组成，以字母开头并以字母或数字结尾"
 msgstr ""
 "{} does not meet the naming requirements for IDP fields: must be composed of "
-"3-32 letters, digits, underscores (_), or hyphens (-), starting with a letter"
-" and ending with a letter or digit"
+"3-32 letters, digits, underscores (_), or hyphens (-), starting with a "
+"letter and ending with a letter or digit"
 
 #: bkuser/apis/web/idp/serializers.py:133
 msgid "匹配的数据源字段 {} 不属于用户自定义字段或内置字段"
 msgstr ""
-"The matched data source field {} does not belong to either custom or built-in"
-" fields"
+"The matched data source field {} does not belong to either custom or built-"
+"in fields"
 
 #: bkuser/apis/web/idp/serializers.py:141
 msgid "本地认证源的字段匹配规则固定为 id -> id"
 msgstr "The field match rule of a local IDP is fixed to id -> id"
 
-#: bkuser/apis/web/idp/serializers.py:173
+#: bkuser/apis/web/idp/serializers.py:176
 msgid "当前租户下不存在 ID 为 {} 的实名数据源"
 msgstr "There is no real-name data source with ID {} under the current tenant"
 
-#: bkuser/apis/web/idp/serializers.py:192
+#: bkuser/apis/web/idp/serializers.py:195
 msgid "认证源插件不存在"
 msgstr "IDP plugin does not exist"
 
-#: bkuser/apis/web/idp/serializers.py:201
+#: bkuser/apis/web/idp/serializers.py:204
 msgid "{} 类型的认证源已存在"
 msgstr "An IDP of type {} already exists"
 
-#: bkuser/apis/web/idp/serializers.py:206
+#: bkuser/apis/web/idp/serializers.py:209
 msgid "认证源插件 {} 不存在"
 msgstr "IDP plugin {} does not exist"
 
-#: bkuser/apis/web/idp/serializers.py:214
-#: bkuser/apis/web/idp/serializers.py:272
+#: bkuser/apis/web/idp/serializers.py:217
+#: bkuser/apis/web/idp/serializers.py:275
 msgid "认证源插件配置不合法：{}"
 msgstr "IDP plugin configuration is invalid: {}"
+
+#: bkuser/apis/web/idp/serializers.py:279
+msgid "启用认证源时，数据源匹配规则不能为空"
+msgstr "Data source match rules cannot be empty when enabling an IDP"
+
+#: bkuser/apis/web/idp/views.py:277
+msgid "认证源尚未配置生效数据源，无法启用"
+msgstr "The IDP has no effective data sources configured and cannot be enabled"
 
 #: bkuser/apis/web/me/serializers.py:60
 #: bkuser/apis/web/virtual_user/serializers.py:55
 msgid "用户 {} 不存在、不是实体用户或不属于当前租户"
 msgstr ""
-"User {} does not exist, is not a real user, or does not belong to the current"
-" tenant"
+"User {} does not exist, is not a real user, or does not belong to the "
+"current tenant"
 
 #: bkuser/apis/web/organization/serializers/departments.py:37
 msgid "指定的父部门在当前租户中不存在"
@@ -457,30 +467,41 @@ msgstr "Username: {} custom field {} value {} is not in the options {}"
 msgid "用户名 {} 重复"
 msgstr "Username {} is duplicated"
 
-#: bkuser/apis/web/organization/serializers/users.py:698
+#: bkuser/apis/web/organization/serializers/users.py:686
+msgid "字段 {} 的值 {} 重复，不满足唯一性要求"
+msgstr ""
+"Field {} with value {} is duplicated and does not meet the uniqueness "
+"requirement"
+
+#: bkuser/apis/web/organization/serializers/users.py:708
 msgid "用户 ID {} 在当前租户中不存在"
 msgstr "User ID {} does not exist in the current tenant"
 
-#: bkuser/apis/web/organization/serializers/users.py:777
+#: bkuser/apis/web/organization/serializers/users.py:787
 msgid "用户 {} 不能设置为自己的直属上级"
 msgstr "Unable to set user {} as their direct leader"
 
-#: bkuser/apis/web/organization/serializers/users.py:797
+#: bkuser/apis/web/organization/serializers/users.py:807
 msgid "一次只能批量更新一个自定义字段"
 msgstr "Only one custom field can be updated in a batch update"
 
-#: bkuser/apis/web/organization/serializers/users.py:805
+#: bkuser/apis/web/organization/serializers/users.py:815
 msgid "请提供自定义字段 {} 的值"
 msgstr "Please provide the value of the custom field {}"
 
-#: bkuser/apis/web/organization/serializers/users.py:813
+#: bkuser/apis/web/organization/serializers/users.py:823
 msgid "当前租户不存在管理员可编辑的自定义字段 {}"
 msgstr "The current tenant has no admin editable custom field {}"
 
-#: bkuser/apis/web/organization/serializers/users.py:817
+#: bkuser/apis/web/organization/serializers/users.py:827
 msgid "不能在批量操作中修改设置了唯一性的自定义字段 {}"
 msgstr ""
 "Cannot modify custom field {} that is set to be unique in batch operations"
+
+#: bkuser/apis/web/organization/serializers/users.py:831
+#: bkuser/biz/validators.py:184
+msgid "字段 {} 必须填值"
+msgstr "Field {} must have a value"
 
 #: bkuser/apis/web/organization/views/departments.py:291
 msgid "仅本地数据源支持更新部门"
@@ -745,8 +766,8 @@ msgstr "Tenant ID {} is already in use"
 
 #: bkuser/apis/web/platform_management/serializers.py:112
 msgid ""
-"{} 不符合 租户 ID 的命名规范：由 3-32 位小写字母、数字、连接符 (-) "
-"字符组成，以小写字母开头，小写字母或数字结尾，不支持出现两个连续的连接符 (--)"
+"{} 不符合 租户 ID 的命名规范：由 3-32 位小写字母、数字、连接符 (-) 字符组成，"
+"以小写字母开头，小写字母或数字结尾，不支持出现两个连续的连接符 (--)"
 msgstr ""
 "{} does not meet the naming requirements for Tenant ID: must be composed of "
 "3-32 lowercase letters, digits, or hyphens (-), starting with a lowercase "
@@ -812,90 +833,103 @@ msgstr ""
 "The multiple-choice enum default value {} is not a subset of the optional "
 "values {}"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:130
+#: bkuser/apis/web/tenant_setting/serializers.py:84
+msgid "唯一性字段不支持设置默认值"
+msgstr "Unique fields do not support setting default values"
+
+#: bkuser/apis/web/tenant_setting/serializers.py:88
+msgid "字符串类型自定义字段 默认值 必须是字符串"
+msgstr "The default value for string custom fields must be of string type"
+
+#: bkuser/apis/web/tenant_setting/serializers.py:96
+msgid "数字类型自定义字段 默认值 {} 不是合法数字"
+msgstr "The default value {} for numeric custom fields is not a valid number"
+
+#: bkuser/apis/web/tenant_setting/serializers.py:154
 msgid "字段名称 {} 已存在"
 msgstr "Field name {} already exists"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:133
+#: bkuser/apis/web/tenant_setting/serializers.py:157
 msgid "字段名称 {} 与内置字段冲突"
 msgstr "Field name {} conflicts with built-in fields"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:139
+#: bkuser/apis/web/tenant_setting/serializers.py:163
 msgid "英文标识 {} 已存在"
 msgstr "English ID {} already exists"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:142
+#: bkuser/apis/web/tenant_setting/serializers.py:166
 msgid "英文标识 {} 与内置字段冲突"
 msgstr "English ID {} conflicts with built-in fields"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:152
+#: bkuser/apis/web/tenant_setting/serializers.py:176
 msgid "枚举类型字段不支持设置唯一性"
 msgstr "Enum type fields do not support setting uniqueness"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:169
+#: bkuser/apis/web/tenant_setting/serializers.py:191
 msgid "设置为在个人中心可编辑的字段必须也设置可见"
 msgstr ""
 "Fields set to be editable in personal center must also be set to be visible"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:177
-msgid "字段迁移映射必须是字典类型，格式为：{被删除的枚举 ID: 迁移目标值枚举 ID}"
+#: bkuser/apis/web/tenant_setting/serializers.py:199
+msgid ""
+"字段迁移映射必须是字典类型，格式为：{被删除的枚举 ID: 迁移目标值枚举 ID}"
 msgstr ""
-"Field migration mapping must be of dictionary type, format: {deleted enum ID:"
-" target value enum ID}"
+"Field migration mapping must be of dictionary type, format: {deleted enum "
+"ID: target value enum ID}"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:181
+#: bkuser/apis/web/tenant_setting/serializers.py:203
 msgid "枚举选项没有修改，无需配置字段迁移映射"
 msgstr ""
 "Enum options have not been modified, no need to configure field migration "
 "mapping"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:186
+#: bkuser/apis/web/tenant_setting/serializers.py:208
 msgid "被删除的枚举项 {} 均需要配置字段迁移映射"
 msgstr ""
 "All deleted enumeration items {} need to be configured with field migration "
 "mapping"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:190
+#: bkuser/apis/web/tenant_setting/serializers.py:212
 msgid "字段迁移映射的目标值 {} 不在新的枚举选项中"
 msgstr ""
 "The target value {} of the field migration mapping is not in the new enum "
 "options"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:207
+#: bkuser/apis/web/tenant_setting/serializers.py:229
 msgid "展示用名称 {} 已存在"
 msgstr "Display name {} already exists"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:210
+#: bkuser/apis/web/tenant_setting/serializers.py:232
 msgid "展示用名称 {} 与内置字段冲突"
 msgstr "Display name {} conflicts with built-in fields"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:240
+#: bkuser/apis/web/tenant_setting/serializers.py:263
 msgid "枚举选项 ID 必须是数字，值 {} 不合法"
 msgstr "Enum option ID must be a number, value {} is invalid"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:289
+#: bkuser/apis/web/tenant_setting/serializers.py:312
 msgid "表达式中至少需要填入一个字段"
 msgstr "At least one field needs to be filled in the expression"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:292
+#: bkuser/apis/web/tenant_setting/serializers.py:315
 msgid "表达式中字段个数不能超过 3 个"
 msgstr "The number of fields in the expression cannot exceed 3"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:295
+#: bkuser/apis/web/tenant_setting/serializers.py:318
 msgid "表达式中字段不能重复"
 msgstr "Fields in the expression cannot be repeated"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:300
+#: bkuser/apis/web/tenant_setting/serializers.py:323
 msgid "表达式中非字段部分的字符数不能超过 16 个"
 msgstr ""
 "The number of characters in the non-field part of the expression cannot "
 "exceed 16"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:316
+#: bkuser/apis/web/tenant_setting/serializers.py:339
 msgid "表达式中存在无效字段：{}"
 msgstr "There are invalid fields in the expression: {}"
 
-#: bkuser/apis/web/tenant_setting/serializers.py:320
+#: bkuser/apis/web/tenant_setting/serializers.py:343
 msgid "表达式中必须存在唯一字段"
 msgstr "There must be a unique field in the expression"
 
@@ -1444,14 +1478,18 @@ msgid "超过发送次数限制"
 msgstr "Sending limit exceeded"
 
 #: bkuser/biz/validators.py:46
-msgid "{} 不符合 用户名 的命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接符 (-) 字符组成，以字母或数字开头及结尾"
+msgid ""
+"{} 不符合 用户名 的命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接"
+"符 (-) 字符组成，以字母或数字开头及结尾"
 msgstr ""
 "{} does not meet the naming requirements for Username: must be composed of "
-"2-32 letters, digits, underscores (_), dots (.), or hyphens (-), starting and"
-" ending with a letter or digit"
+"2-32 letters, digits, underscores (_), dots (.), or hyphens (-), starting "
+"and ending with a letter or digit"
 
 #: bkuser/biz/validators.py:55
-msgid "{} 不符合 自定义字段 的命名规范：由 3-32 位字母、数字、下划线 (_) 字符组成，以字母开头，字母或数字结尾"
+msgid ""
+"{} 不符合 自定义字段 的命名规范：由 3-32 位字母、数字、下划线 (_) 字符组成，"
+"以字母开头，字母或数字结尾"
 msgstr ""
 "{} does not meet the naming requirements for Custom Fields: must be composed "
 "of 3-32 letters, digits, or underscores (_), starting with a letter and "
@@ -1481,48 +1519,44 @@ msgstr "The new password cannot be the same as the last {} used passwords"
 msgid "租户名 {} 已存在"
 msgstr "Tenant name {} already exists"
 
-#: bkuser/biz/validators.py:142
+#: bkuser/biz/validators.py:145
 msgid "字段 {} 的值 {} 不是合法数字"
 msgstr "Field {} with value {} is not a valid number"
 
-#: bkuser/biz/validators.py:149
+#: bkuser/biz/validators.py:152
 msgid "字段 {} 的值 {} 不是可选项之一"
 msgstr "Field {} with value {} is not one of the options"
 
-#: bkuser/biz/validators.py:156
+#: bkuser/biz/validators.py:159
 msgid "多选枚举类型自定义字段值必须是非空列表"
 msgstr ""
 "The value of a multiple-choice enum custom field must be a non-empty list"
 
-#: bkuser/biz/validators.py:159
+#: bkuser/biz/validators.py:162
 msgid "字段 {} 的值 {} 不是可选项的子集"
 msgstr "Field {} with value {} is not a subset of the options"
 
-#: bkuser/biz/validators.py:162
+#: bkuser/biz/validators.py:165
 msgid "字段 {} 的值 {} 中存在重复值"
 msgstr "Field {} with value {} has duplicate values"
 
-#: bkuser/biz/validators.py:169
+#: bkuser/biz/validators.py:172
 msgid "字段 {} 的值 {} 不是字符串类型"
 msgstr "Field {} with value {} is not of string type"
 
-#: bkuser/biz/validators.py:173
+#: bkuser/biz/validators.py:176
 msgid "字段类型 {} 不被支持"
 msgstr "Field type {} is not supported"
 
-#: bkuser/biz/validators.py:181
-msgid "字段 {} 必须填值"
-msgstr "Field {} must have a value"
-
-#: bkuser/biz/validators.py:190
+#: bkuser/biz/validators.py:193
 msgid "字段 {} 的值 {} 不满足唯一性要求"
 msgstr "Field {} with value {} does not meet the uniqueness requirement"
 
-#: bkuser/biz/validators.py:203
+#: bkuser/biz/validators.py:206
 msgid "当前用户无可编辑的租户自定义字段"
 msgstr "The current user has no editable tenant custom fields"
 
-#: bkuser/biz/validators.py:208
+#: bkuser/biz/validators.py:211
 msgid "提供的自定义字段数据与租户自定义字段不匹配"
 msgstr "The provided custom field data does not match the tenant custom fields"
 
@@ -2028,7 +2062,8 @@ msgid "LDAP 数据源"
 msgstr "LDAP Data Source"
 
 #: bkuser/plugins/general/constants.py:50
-msgid "请求参数有误，请检查 API 路径和查询参数是否正确，并确保符合 API 文档的要求"
+msgid ""
+"请求参数有误，请检查 API 路径和查询参数是否正确，并确保符合 API 文档的要求"
 msgstr ""
 "Incorrect request parameters, please check if the API path and query "
 "parameters are correct, and ensure they meet API documentation requirements"
@@ -2052,7 +2087,9 @@ msgstr ""
 "path are correct"
 
 #: bkuser/plugins/general/constants.py:54
-msgid "GET 请求被拒绝，服务地址与 API 路径不正确或 API 未实现 GET 请求，请确保 API 已按照文档实现"
+msgid ""
+"GET 请求被拒绝，服务地址与 API 路径不正确或 API 未实现 GET 请求，请确保 API "
+"已按照文档实现"
 msgstr ""
 "GET request denied, service address and API path are incorrect or the API "
 "does not implement GET request processing, please ensure the API is "
@@ -2079,17 +2116,19 @@ msgstr ""
 #: bkuser/plugins/general/constants.py:58
 msgid "API 未正确响应，请检查实现的 API 服务是否正常或通过日志排查问题原因"
 msgstr ""
-"API did not respond correctly, please check if the implemented API service is"
-" functioning properly or identify the cause through logs"
+"API did not respond correctly, please check if the implemented API service "
+"is functioning properly or identify the cause through logs"
 
 #: bkuser/plugins/general/constants.py:59
 msgid "API 无响应或超时，请检查实现的 API 服务是否正常运行"
 msgstr ""
-"API did not respond or timed out, please check if the implemented API service"
-" is running properly"
+"API did not respond or timed out, please check if the implemented API "
+"service is running properly"
 
 #: bkuser/plugins/general/constants.py:60
-msgid "API 请求未到达，请检查用户管理服务与实现的 API 服务之间网络是否联通，API 服务是否能正确响应"
+msgid ""
+"API 请求未到达，请检查用户管理服务与实现的 API 服务之间网络是否联通，API 服务"
+"是否能正确响应"
 msgstr ""
 "API request did not reach its destination, please check the network "
 "connectivity between the User Management service and the implemented API "
@@ -2100,7 +2139,8 @@ msgid "蓝鲸网关"
 msgstr "BlueKing Gateway"
 
 #: bkuser/plugins/general/http.py:81
-msgid "实现的 API 服务异常，请检查实现的 API 服务是否正常或通过日志排查问题原因"
+msgid ""
+"实现的 API 服务异常，请检查实现的 API 服务是否正常或通过日志排查问题原因"
 msgstr ""
 "API service exception, please check if the implemented API service is "
 "functioning properly or identify the cause through logs"
@@ -2112,7 +2152,8 @@ msgstr ""
 "correct, and ensure they meet API documentation requirements"
 
 #: bkuser/plugins/general/http.py:123 bkuser/plugins/general/http.py:180
-msgid "请求数据源 API {} 参数 {} 异常，状态码：{}，可能原因是：{}，响应内容：{}"
+msgid ""
+"请求数据源 API {} 参数 {} 异常，状态码：{}，可能原因是：{}，响应内容：{}"
 msgstr ""
 "Request to data source API {} parameter {} exception, status code: {}, "
 "possible reason: {}, response content: {}"
@@ -2133,7 +2174,9 @@ msgid "服务地址格式不正确"
 msgstr "Service address format is incorrect"
 
 #: bkuser/plugins/general/plugin.py:95
-msgid "连接测试失败：无法建立连接或请求超时，请检查服务器地址与网络配置。异常信息：{}"
+msgid ""
+"连接测试失败：无法建立连接或请求超时，请检查服务器地址与网络配置。异常信息："
+"{}"
 msgstr ""
 "Connection test failed: unable to establish connection or request timed out, "
 "please check the server address and network settings. Exception information: "
@@ -2142,14 +2185,14 @@ msgstr ""
 #: bkuser/plugins/general/plugin.py:105
 msgid "获取到的用户/部门数据为空，请检查数据源 API 服务"
 msgstr ""
-"The retrieved user/department data is empty, please check the data source API"
-" service"
+"The retrieved user/department data is empty, please check the data source "
+"API service"
 
 #: bkuser/plugins/general/plugin.py:111
 msgid "解析用户/部门数据失败，请确保 API 返回数据符合协议规范"
 msgstr ""
-"Failed to parse user/department data, please ensure the API returns data that"
-" complies with the protocol specifications"
+"Failed to parse user/department data, please ensure the API returns data "
+"that complies with the protocol specifications"
 
 #: bkuser/plugins/ldap/models.py:55
 msgid "LDAP 服务需要提供密码"
@@ -2222,8 +2265,8 @@ msgstr ""
 #: bkuser/plugins/ldap/models.py:142
 msgid "用户组对象类为 groupOfUniqueNames 时，成员字段应为 uniqueMember"
 msgstr ""
-"The member field should be `uniqueMember` when the user group object class is"
-" `groupOfUniqueNames`"
+"The member field should be `uniqueMember` when the user group object class "
+"is `groupOfUniqueNames`"
 
 #: bkuser/plugins/ldap/models.py:161
 msgid "需要提供 Leader 字段名"
@@ -2256,8 +2299,8 @@ msgstr ""
 #: bkuser/plugins/ldap/plugin.py:158
 msgid "解析用户/部门数据失败，请检查返回的数据格式"
 msgstr ""
-"Failed to parse user/department data, please check the format of the returned"
-" data"
+"Failed to parse user/department data, please check the format of the "
+"returned data"
 
 #: bkuser/plugins/local/constants.py:53
 msgid "随机生成"
@@ -2274,8 +2317,8 @@ msgstr "Email notification template requires a subject"
 #: bkuser/plugins/local/models.py:190
 msgid "密码生成规则、初始密码设置、密码到期设置均不能为空"
 msgstr ""
-"Password generation rules, initial password settings, and password expiration"
-" settings cannot be empty"
+"Password generation rules, initial password settings, and password "
+"expiration settings cannot be empty"
 
 #: bkuser/plugins/local/models.py:195
 msgid "密码生成规则不合法：{}"
@@ -2292,8 +2335,8 @@ msgstr "Fixed password value does not meet the password rules: {}"
 #: bkuser/plugins/local/models.py:211
 msgid "无法根据预设规则生成符合条件的密码，请调整规则"
 msgstr ""
-"Unable to generate a qualifying password based on preset rules, please adjust"
-" the rules"
+"Unable to generate a qualifying password based on preset rules, please "
+"adjust the rules"
 
 #: bkuser/plugins/local/parser.py:118
 msgid "待导入文件中不存在用户表"
@@ -2322,7 +2365,9 @@ msgid "待导入文件中必填字段 {} 存在空值"
 msgstr "Required field {} in the file to be imported has empty values"
 
 #: bkuser/plugins/local/parser.py:174
-msgid "用户名 {} 不符合命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接符 (-) 字符组成，以字母或数字开头及结尾"
+msgid ""
+"用户名 {} 不符合命名规范：由 2-32 位字母、数字、下划线 (_)、点 (.)、连接符 "
+"(-) 字符组成，以字母或数字开头及结尾"
 msgstr ""
 "Username {} does not meet the naming requirements: must be composed of 2-32 "
 "letters, digits, underscores (_), dots (.), or hyphens (-), starting and "
