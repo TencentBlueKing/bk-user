@@ -323,9 +323,10 @@ const handleRemoveSingle = async (source: DataSourceItemData) => {
   InfoBox({
     width: 600,
     infoType: 'warning',
-    title: t('是否移除数据源？'),
+    title: t('是否移除数据源「{0}」？', [source.name]),
     subTitle: subContent,
     confirmText: t('移除'),
+    cancelText: t('取消'),
     theme: 'danger',
     onConfirm: async () => {
       try {

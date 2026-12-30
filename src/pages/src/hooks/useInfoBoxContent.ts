@@ -4,12 +4,23 @@ import { t } from '@/language/index';
 
 // 移除数据源、删除租户前的确认信息
 export const useInfoBoxContent = (data: any, type: string) => {
+  const hasRelatedData = [
+    data?.own_department_count,
+    data?.own_user_count,
+    data?.shared_to_tenant_count,
+    data?.shared_to_department_count,
+    data?.shared_to_user_count,
+    data?.shared_from_tenant_count,
+    data?.shared_from_department_count,
+    data?.shared_from_user_count,
+  ].some(count => count > 0);
+
   const subContent = h('div', {
     style: {
       textAlign: 'left',
       lineHeight: '24px',
     },
-  }, [
+  }, hasRelatedData ? [
     h('p', {
       style: {
         marginBottom: '12px',
@@ -71,7 +82,7 @@ export const useInfoBoxContent = (data: any, type: string) => {
         h('span', t('个用户。')),
       ]),
     ]),
-  ]);
+  ] : h('p', { style: { textAlign: 'center' } }, t('暂无关联组织及用户数据')));
 
   return { subContent };
 };
