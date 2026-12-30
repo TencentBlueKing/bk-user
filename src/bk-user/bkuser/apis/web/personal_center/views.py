@@ -54,6 +54,7 @@ from bkuser.apis.web.personal_center.serializers import (
 from bkuser.apps.permission.constants import PermAction
 from bkuser.apps.permission.permissions import perm_class
 from bkuser.apps.tenant.constants import UserFieldDataType
+from bkuser.apps.tenant.custom_field import is_empty_value
 from bkuser.apps.tenant.models import TenantUser, TenantUserCustomField, UserBuiltinField
 from bkuser.biz.auditor import (
     TenantUserPasswordResetAuditor,
@@ -488,7 +489,7 @@ class TenantUserFieldListApi(generics.ListAPIView):
                 continue
 
             selected = tenant_user.data_source_user.extras.get(f.name)
-            if not selected:
+            if is_empty_value(selected):
                 f.options = []
                 continue
 

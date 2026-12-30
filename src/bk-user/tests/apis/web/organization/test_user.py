@@ -847,6 +847,30 @@ class TestTenantUserStatusUpdateApi:
 class TestTenantUserBatchCreateAndPreviewApi:
     """测试快速录入（批量创建）用户 * 预览 API"""
 
+    @pytest.mark.usefixtures("_init_tenant_users_depts")
+    def test_preview_optional_custom_fields_and_trailing_separator(
+        self, api_client, random_tenant, random_tenant_custom_fields, full_local_data_source
+    ):
+        company = TenantDepartment.objects.get(data_source_department__name="公司", tenant=random_tenant)
+        url = reverse(
+            "organization.tenant_user.batch_create_preview", kwargs={"data_source_id": full_local_data_source.id}
+        )
+        age, gender, region, hobbies = random_tenant_custom_fields
+        TenantUserCustomField.objects.filter(pk=age.pk).update(required=False, default=0)
+        TenantUserCustomField.objects.filter(pk=gender.pk).update(required=False, default="")
+        TenantUserCustomField.objects.filter(pk=hobbies.pk).update(required=False, default=[])
+
+        # 必填仅剩 username / full_name / email / region，且兼容行尾多余分隔符
+        data = {"user_infos": ["star, Star, star@m.com, 北京,"], "department_id": company.id}
+        resp = api_client.post(url, data=data)
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data[0]["extras"] == {
+            age.name: 0,
+            gender.name: "",
+            region.name: "北京",
+            hobbies.name: [],
+        }
+
     @pytest.fixture
     def raw_user_infos(self) -> List[str]:
         # username full_name email age gender region hobbies
@@ -1003,7 +1027,7 @@ class TestTenantUserBatchCreateAndPreviewApi:
         raw_user_infos[-1] = "aiwu, 艾五, aiwu@m.com, 1k, 男, shenzhen, 阅读/驾驶"
         resp = api_client.post(url, data={"user_infos": raw_user_infos, "department_id": company.id})
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
-        assert "值 1k 不能转换为数字" in resp.data["message"]
+        assert "值 1k 不是合法数字" in resp.data["message"]
 
     @pytest.mark.usefixtures("_init_tenant_users_depts")
     def test_department_from_other_data_source(
@@ -1242,6 +1266,32 @@ class TestTenantUserBatchUpdateCustomFieldApi:
             tenant_user.data_source_user.extras[f"{random_tenant.id}_hobbies"] == ["gaming", "shopping"]
             for tenant_user in TenantUser.objects.filter(id__in=user_ids).select_related("data_source_user")
         )
+
+    @pytest.mark.usefixtures("_init_tenant_users_depts")
+    @pytest.mark.parametrize(("name", "empty"), [("gender", ""), ("hobbies", [])])
+    def test_batch_clear_enum(self, api_client, random_tenant, full_local_data_source, name, empty):
+        users = TenantUser.objects.filter(tenant=random_tenant, data_source_user__code__in=["zhangsan", "lisi"])
+        field_name = f"{random_tenant.id}_{name}"
+        data = {
+            "user_ids": list(users.values_list("id", flat=True)),
+            "field_name": field_name,
+            "value": {field_name: None},
+        }
+        url = reverse(
+            "organization.tenant_user.custom_field.batch_update",
+            kwargs={"data_source_id": full_local_data_source.id},
+        )
+        resp = api_client.put(url, data=data)
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert "必须填值" in resp.data["message"]
+
+        TenantUserCustomField.objects.filter(tenant=random_tenant, name=field_name).update(required=False)
+        resp = api_client.put(url, data=data)
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
+        assert [u.data_source_user.extras[field_name] for u in users.select_related("data_source_user")] == [
+            empty,
+            empty,
+        ]
 
     @pytest.mark.usefixtures("_init_tenant_users_depts")
     def test_batch_update_unique_custom_field(self, api_client, random_tenant, full_local_data_source):

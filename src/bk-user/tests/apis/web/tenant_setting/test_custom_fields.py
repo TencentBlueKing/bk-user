@@ -44,13 +44,15 @@ class TestCustomField:
             ("duplicate_builtin_field_display_name", "用户名", False, UserFieldDataType.STRING, [], ""),
             ("username", "用户名重复", False, UserFieldDataType.STRING, [], ""),
             ("enum_options_empty", "invalid_enum_options", False, UserFieldDataType.ENUM, [], ""),
+            ("invalid_num", "非法数字", False, UserFieldDataType.NUMBER, [], True),
+            ("invalid_num", "非法数字", False, UserFieldDataType.NUMBER, [], "inf"),
             (
-                "enum_field_default_empty",
-                "enum_field_default_empty",
+                "duplicate_ids",
+                "多选重复",
                 False,
-                UserFieldDataType.ENUM,
-                [{"id": "a", "value": "1"}, {"id": "b", "value": "2"}],
-                "",
+                UserFieldDataType.MULTI_ENUM,
+                [{"id": "a", "value": "1"}],
+                ["a", "a"],
             ),
             (
                 "enum_multi_field_default_empty",
@@ -131,6 +133,39 @@ class TestCustomField:
         }
         resp = api_client.post(reverse("tenant_setting_custom_fields.create"), data=input_field)
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.parametrize(
+        ("data_type", "empty", "selected"),
+        [(UserFieldDataType.ENUM, "", "b"), (UserFieldDataType.MULTI_ENUM, [], ["b"])],
+    )
+    def test_required_enum_without_default(self, api_client, data_type, empty, selected):
+        data = {
+            "name": "required_enum",
+            "display_name": "必填枚举",
+            "data_type": data_type,
+            "required": True,
+            "options": [{"id": "a", "value": "甲"}],
+        }
+        resp = api_client.post(reverse("tenant_setting_custom_fields.create"), data=data)
+        assert resp.status_code == status.HTTP_201_CREATED
+        field = TenantUserCustomField.objects.get(name=data["name"])
+        assert field.default == empty
+
+        url = reverse("tenant_setting_custom_fields.update_delete", kwargs={"id": field.id})
+        update = {
+            "display_name": data["display_name"],
+            "options": [*data["options"], {"id": "b", "value": "乙"}],
+            "mapping": {},
+        }
+        # 仅新增枚举选项、未删除旧选项时不允许传非空 mapping
+        resp = api_client.put(url, data={**update, "default": empty, "mapping": {"": "b"}})
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+
+        for default in (selected, empty):
+            resp = api_client.put(url, data={**update, "default": default})
+            assert resp.status_code == status.HTTP_204_NO_CONTENT
+            field.refresh_from_db()
+            assert field.default == default
 
     def test_number_and_unique_custom_field_default(self, api_client):
         # 非唯一数值字段保留自定义默认值

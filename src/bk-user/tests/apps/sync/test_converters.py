@@ -215,7 +215,7 @@ class TestDataSourceUserConverter:
             leaders=[],
             departments=["company"],
         )
-        with pytest.raises(ValueError, match="cannot convert to number"):
+        with pytest.raises(ValueError, match="不是合法数字"):
             DataSourceUserConverter(bare_local_data_source, logger).convert(raw_zhangsan)
 
     def test_covert_with_invalid_enum(self, bare_local_data_source, tenant_user_custom_fields, logger):
@@ -235,7 +235,7 @@ class TestDataSourceUserConverter:
             departments=["company"],
         )
 
-        with pytest.raises(ValueError, match="not in options"):
+        with pytest.raises(ValueError, match="不在可选项"):
             DataSourceUserConverter(bare_local_data_source, logger).convert(raw_zhangsan)
 
     def test_covert_with_invalid_multi_enum(self, bare_local_data_source, tenant_user_custom_fields, logger):
@@ -254,8 +254,26 @@ class TestDataSourceUserConverter:
             departments=["company"],
         )
 
-        with pytest.raises(ValueError, match="not subset of"):
+        with pytest.raises(ValueError, match="不在可选项"):
             DataSourceUserConverter(bare_local_data_source, logger).convert(raw_zhangsan)
+
+    def test_normalize_raw_fields(self, bare_local_data_source, tenant_user_custom_fields, logger):
+        converter = DataSourceUserConverter(bare_local_data_source, logger)
+        raw = RawDataSourceUser(
+            code="test",
+            properties={"username": "test", "full_name": "用户", "region": " 北京 ", "gender": " 女 "},
+            leaders=[],
+            departments=[],
+        )
+        assert converter.convert(raw).extras == {
+            "age": 0,
+            "region": "北京",
+            "gender": "female",
+            "sport_hobby": ["running", "swimming"],
+        }
+        raw.properties["age"] = "NaN"
+        with pytest.raises(ValueError, match="不是合法数字"):
+            converter.convert(raw)
 
     def test_convert_number_field_empty_and_zero(self, bare_local_data_source, logger):
         TenantUserCustomField.objects.create(
@@ -280,7 +298,7 @@ class TestDataSourceUserConverter:
         raw_missing_req = RawDataSourceUser(
             code="u1", properties={"username": "u1", "full_name": "用户1"}, leaders=[], departments=[]
         )
-        with pytest.raises(ValueError, match="field req_num is required"):
+        with pytest.raises(ValueError, match="字段 必填数字 必须填值"):
             DataSourceUserConverter(bare_local_data_source, logger).convert(raw_missing_req)
 
         raw_with_zero = RawDataSourceUser(

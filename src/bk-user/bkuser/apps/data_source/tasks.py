@@ -67,14 +67,24 @@ def migrate_user_extras_with_mapping(tenant_id: str, field_name: str, mapping: D
         data_source__owner_tenant_id=tenant_id,
         extras__has_key=field_name,
     )
+    waiting_update_users = []
     for u in users:
         value = u.extras[field_name]
-        if isinstance(value, list):
-            # 先 set 后 list，避免出现映射后重复的情况
-            u.extras[field_name] = list({mapping.get(v, v) for v in value})
-        elif isinstance(value, str):
-            u.extras[field_name] = mapping.get(value, value)
+        # 枚举字段允许为空（"" / []），空值无需迁移
+        if not value:
+            continue
 
-    DataSourceUser.objects.bulk_update(
-        users, fields=["extras", "updated_at"], batch_size=USER_EXTRAS_UPDATE_BATCH_SIZE
-    )
+        if isinstance(value, list):
+            if not any(v in mapping for v in value):
+                continue
+            # 去重，避免出现映射后重复的情况
+            u.extras[field_name] = list(dict.fromkeys(mapping.get(v, v) for v in value))
+            waiting_update_users.append(u)
+        elif isinstance(value, str) and value in mapping:
+            u.extras[field_name] = mapping.get(value, value)
+            waiting_update_users.append(u)
+
+    if waiting_update_users:
+        DataSourceUser.objects.bulk_update(
+            waiting_update_users, fields=["extras", "updated_at"], batch_size=USER_EXTRAS_UPDATE_BATCH_SIZE
+        )

@@ -25,6 +25,7 @@ from django.db.models import Q
 
 from bkuser.apps.data_source.models import DataSource, DataSourceUser
 from bkuser.apps.tenant.constants import DISPLAY_NAME_EXPRESSION_FIELD_PATTERN
+from bkuser.apps.tenant.custom_field import is_empty_value
 from bkuser.apps.tenant.display_name_cache import get_display_name_config
 from bkuser.apps.tenant.models import (
     TenantUser,
@@ -180,7 +181,7 @@ class TenantUserDisplayNameHandler:
     def _get_custom_field_values(user: TenantUser, custom_fields: List[str]) -> Dict[str, str]:
         """处理自定义字段"""
         return {
-            field: "-" if (val := user.data_source_user.extras.get(field)) in (None, "") else str(val)
+            field: "-" if is_empty_value(val := user.data_source_user.extras.get(field)) else str(val)
             for field in custom_fields
         }
 
