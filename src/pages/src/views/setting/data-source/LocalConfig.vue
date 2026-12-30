@@ -300,7 +300,7 @@ const createdDataSourceId = ref<number | null>(null);
 // 编辑模式取数（基础信息 + 密码相关配置）期间的整页 loading
 const contentLoading = ref(false);
 
-// 启用中的本地账密（认证源）生效范围是否已引用当前数据源：引用后不允许关闭密码规则（开关置灰），认证源关闭时不锁
+// 本地账密（认证源）的生效范围是否已引用当前数据源：只要存在引用就不允许关闭密码规则（开关置灰），不区分认证源启停状态
 const isPasswordRuleReferenced = ref(false);
 // 开关锁定仅作用于「关闭」方向：被引用但规则未启用时允许打开，避免存量脏数据死锁
 const isPasswordRuleSwitchLocked = computed(() => (
@@ -442,8 +442,7 @@ const handleCancel = () => {
 };
 
 /**
- * 判断当前数据源的密码规则是否被「启用中」的本地账密（认证源）的生效范围引用，用于锁定密码规则开关；
- * 认证源关闭时不锁（规则可编辑），非法中间态由认证源编辑页的未启用拦截兜底；
+ * 判断当前数据源的密码规则是否被本地账密（认证源）的生效范围引用，用于锁定密码规则开关；
  * 请求失败按「未引用」降级，不影响表单初始化
  */
 const checkPasswordRuleReferenced = async () => {
