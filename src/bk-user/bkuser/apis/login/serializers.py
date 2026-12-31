@@ -15,7 +15,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
-import re
 from typing import Any, Dict, List
 
 from django.utils.translation import gettext_lazy as _
@@ -26,6 +25,7 @@ from bkuser.apps.data_source.constants import DATA_SOURCE_USERNAME_REGEX
 from bkuser.apps.idp.constants import IdpStatus
 from bkuser.apps.idp.models import Idp
 from bkuser.apps.tenant.models import Tenant, TenantUser
+from bkuser.biz.idp import LocalLoginNameResolver
 from bkuser.biz.tenant import TenantUserDisplayNameHandler
 from bkuser.common.serializers import StringArrayField
 
@@ -55,14 +55,18 @@ class LocalUserCredentialAuthenticateInputSLZ(serializers.Serializer):
     username = serializers.CharField(help_text="用户名")
     password = serializers.CharField(help_text="密码")
 
-    def validate_username(self, value: str) -> str:
+    def validate(self, attrs: Dict[str, Any]) -> Dict[str, Any]:
+        data_source_ids, username = LocalLoginNameResolver.resolve(attrs["data_source_ids"], attrs["username"])
+
         # Q: 为什么不使用 biz.validators.py 封装的 validate_data_source_user_username
         # A: 这里是登录验证用户名密码，虽然用户名规则不符合，
         #    但由于安全原因 (避免攻击者知道规则)，只能告知用户名或密码错误
-        if not re.fullmatch(DATA_SOURCE_USERNAME_REGEX, value):
-            raise ValidationError(_("用户名或密码错误"))
+        if not DATA_SOURCE_USERNAME_REGEX.fullmatch(username):
+            raise ValidationError({"username": _("用户名或密码错误")})
 
-        return value
+        attrs["data_source_ids"] = data_source_ids
+        attrs["username"] = username
+        return attrs
 
 
 class LocalUserCredentialAuthenticateOutputSLZ(serializers.Serializer):

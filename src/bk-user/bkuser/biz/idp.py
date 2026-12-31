@@ -16,15 +16,42 @@
 # to the current version of the project delivered to anyone in the future.
 import operator
 from functools import reduce
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from django.db.models import Q
 
 from bkuser.apps.data_source.models import DataSourceUser
+from bkuser.apps.data_source.transform import UsernameTransformer
 from bkuser.apps.idp.data_models import DataSourceMatchRule
 from bkuser.apps.idp.models import Idp, IdpDataSourceRelation
-from bkuser.apps.tenant.constants import UserFieldDataType
-from bkuser.apps.tenant.models import TenantUserCustomField, UserBuiltinField
+from bkuser.apps.tenant.constants import TenantUserIdRuleEnum, UserFieldDataType
+from bkuser.apps.tenant.models import TenantUserCustomField, TenantUserIDGenerateConfig, UserBuiltinField
+
+
+class LocalLoginNameResolver:
+    """解析本地账密登录名，兼容 2.x 的 `用户名@登录域`。"""
+
+    @staticmethod
+    def resolve(data_source_ids: List[int], username: str) -> Tuple[List[int], str]:
+        """按登录域匹配数据源，将原始用户名转换为存储用户名。未匹配时原样返回输入。
+
+        例如，从 2.x 迁移的数据源 2 的登录域为 `ldap.corp`，用户名后缀为 `_ldap.corp`。
+        调用 `resolve([1, 2, 3], "zhangsan@ldap.corp")` 返回 `([2], "zhangsan_ldap.corp")`，
+        即仅在数据源 2 中使用补回后缀的存储用户名校验账密。
+        """
+        name, _, domain = username.rpartition("@")
+        if not name or not domain:
+            return data_source_ids, username
+
+        cfg = TenantUserIDGenerateConfig.objects.filter(
+            data_source_id__in=data_source_ids,
+            domain=domain,
+            rule=TenantUserIdRuleEnum.RAW_USERNAME_WITH_DOMAIN,
+        ).first()
+        if cfg is None:
+            return data_source_ids, username
+
+        return [cfg.data_source_id], UsernameTransformer.load(cfg.data_source_id).to_stored(name)
 
 
 class AuthenticationMatcher:
