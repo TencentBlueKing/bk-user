@@ -94,8 +94,11 @@
               <bk-radio-group
                 v-if="fieldsInfor.data_type === CUSTOM_FIELD_DATA_TYPE.ENUM"
                 :model-value="fieldsInfor.default"
-                @change="changeRadio(index)">
-                <bk-radio :label="index" :model-value="index" />
+              >
+                <bk-radio
+                  :label="index"
+                  :model-value="index"
+                  @click="changeRadio(index)" />
               </bk-radio-group>
               <bk-checkbox-group
                 v-else
@@ -345,7 +348,9 @@ watch(() => fieldsInfor.data_type, (val) => {
     if (val === CUSTOM_FIELD_DATA_TYPE.ENUM) {
       fieldsInfor.default = defaultIndex(fieldsInfor.default);
     } else if (val === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
-      fieldsInfor.default = fieldsInfor.default.map(defaultIndex);
+      fieldsInfor.default = Array.isArray(fieldsInfor.default)
+        ? fieldsInfor.default.map(defaultIndex)
+        : [];
     }
   }
 }, {
@@ -518,7 +523,7 @@ const addEg = () => {
 };
 // 变更枚举值
 const changeRadio = (val) => {
-  fieldsInfor.default = val;
+  fieldsInfor.default = fieldsInfor.default === val ? -1 : val;
 };
 
 const changeCheckbox = (val) => {
@@ -562,7 +567,7 @@ const submitInfor = async () => {
         .filter((_, index) => defaultIndex.includes(index))
         .map(item => item.id);
       if (fieldsInfor.data_type === CUSTOM_FIELD_DATA_TYPE.ENUM) {
-        newFieldData.default = newFieldData.default[0] || null;
+        newFieldData.default = newFieldData.default[0] || '';
       }
       newFieldData.mapping = fieldsInfor?.mapping || {};
     }

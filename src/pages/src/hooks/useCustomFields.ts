@@ -2,20 +2,20 @@ import { CUSTOM_FIELD_DATA_TYPE } from '@/common/constant';
 import type {
   CustomFieldDefinition,
   CustomFieldExtras,
-  CustomFieldPayloadItem,
   CustomFieldValue,
   CustomFieldValueItem,
 } from '@/types/customField';
+import type {
+  CustomFieldDomainExtras,
+  CustomFieldDomainField,
+  CustomFieldDomainValue,
+} from '@/types/customFieldDomain';
 
 /** 自定义字段为空时的统一展示占位 */
 export const CUSTOM_FIELD_EMPTY_PLACEHOLDER = '--';
 
 /** 带当前值的自定义字段项 */
-export interface ExtrasCustomFields extends CustomFieldDefinition {
-  value: string | number | string[]
-  /** 个人中心是否可编辑 */
-  editable?: boolean
-}
+export type ExtrasCustomFields = CustomFieldDomainField;
 
 /**
  * 自定义字段值统一处理 hook。
@@ -30,12 +30,19 @@ export const useCustomFields = () => {
    * @param item 自定义字段项
    * @returns 规范化后的编辑态值
    */
-  const getValue = (item: CustomFieldValueItem) => {
+  const getValue = (item: CustomFieldValueItem): CustomFieldDomainValue => {
     const { data_type: dataType, value } = item;
     if (dataType === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
       return Array.isArray(value) ? value : [];
     }
-    return value ?? '';
+    if (dataType === CUSTOM_FIELD_DATA_TYPE.NUMBER) {
+      if (value === '' || value === null || value === undefined) {
+        return '';
+      }
+      const numberValue = typeof value === 'number' ? value : Number(value);
+      return Number.isFinite(numberValue) ? numberValue : '';
+    }
+    return typeof value === 'string' ? value : '';
   };
 
   /**
@@ -44,12 +51,16 @@ export const useCustomFields = () => {
    * @param item 自定义字段项
    * @param value 待写入的值
    */
-  const setValue = (item: CustomFieldValueItem, value: CustomFieldValue) => {
+  const setValue = (item: CustomFieldDomainField, value: CustomFieldValue) => {
     if (item.data_type === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
       item.value = Array.isArray(value) ? value : [];
       return;
     }
-    item.value = value ?? '';
+    if (item.data_type === CUSTOM_FIELD_DATA_TYPE.NUMBER) {
+      item.value = typeof value === 'number' ? value : '';
+      return;
+    }
+    item.value = typeof value === 'string' ? value : '';
   };
 
   /**
@@ -58,7 +69,7 @@ export const useCustomFields = () => {
    * @param item 自定义字段项
    * @returns 是否为空值
    */
-  const isEmpty = (item: CustomFieldValueItem) => {
+  const isEmpty = (item: CustomFieldDomainField) => {
     const { data_type: dataType, value } = item;
     if (dataType === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
       return !Array.isArray(value) || value.length === 0;
@@ -67,16 +78,18 @@ export const useCustomFields = () => {
   };
 
   /**
-   * 获取提交值：枚举空值必须传 null，字符串/数值空值传空串，保留数值 0。
-   * 后端暂未设计枚举的空值语义，沿用空值传 null 的约定，后续调整统一在这里处理。
+   * 获取提交值：按字段类型归一化空值，保留数值 0。
    *
    * @param item 自定义字段项
    * @returns 可提交到后端的字段值
    */
-  const getSubmitValue = (item: CustomFieldValueItem) => {
+  const getSubmitValue = (item: CustomFieldDomainField): CustomFieldDomainValue => {
     const { data_type: dataType, value } = item;
-    if (dataType === CUSTOM_FIELD_DATA_TYPE.ENUM || dataType === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
-      return isEmpty(item) ? null : value;
+    if (dataType === CUSTOM_FIELD_DATA_TYPE.MULTI_ENUM) {
+      return isEmpty(item) ? [] : value;
+    }
+    if (dataType === CUSTOM_FIELD_DATA_TYPE.ENUM) {
+      return isEmpty(item) ? '' : value;
     }
     return value ?? '';
   };
@@ -87,7 +100,7 @@ export const useCustomFields = () => {
    * @param item 自定义字段项
    * @returns 页面展示值
    */
-  const getDisplayValue = (item: CustomFieldValueItem) => {
+  const getDisplayValue = (item: CustomFieldDomainField) => {
     const { data_type: dataType, value } = item;
     if (isEmpty(item)) {
       return CUSTOM_FIELD_EMPTY_PLACEHOLDER;
@@ -111,11 +124,15 @@ export const useCustomFields = () => {
    * @param item 表格列对应的自定义字段
    * @returns 页面展示值
    */
-  const getTableDisplayValue = (row: Record<string, any>, item: CustomFieldValueItem & { field: string }) => {
+  const getTableDisplayValue = (row: Record<string, any>, item: CustomFieldDomainField & { field: string }) => {
     if (Object.keys(row).length === 0) {
       return '';
     }
-    return getDisplayValue({ ...item, value: row[item.field] });
+    const field = {
+      ...item,
+      value: getValue({ data_type: item.data_type, value: row[item.field] }),
+    } as CustomFieldDomainField;
+    return getDisplayValue(field);
   };
 
   /**
@@ -124,13 +141,16 @@ export const useCustomFields = () => {
    * @param items 自定义字段项列表
    * @returns 可直接提交给接口的 extras
    */
-  const buildExtrasPayload = (items: CustomFieldPayloadItem[]) => {
-    const extraData: Record<string, string | number | string[] | null> = {};
+  const buildExtrasPayload = (items: CustomFieldDomainField[]): CustomFieldDomainExtras => {
+    const extraData: CustomFieldDomainExtras = {};
     items.forEach((item) => {
       extraData[item.name] = getSubmitValue(item);
     });
     return extraData;
   };
+
+  type ResolvedCustomField<T extends CustomFieldDefinition> =
+    Omit<T, 'data_type' | 'options' | 'required' | 'value'> & CustomFieldDomainField;
 
   /**
    * 合并字段定义与用户值，供详情/编辑/个人中心初始化使用。
@@ -142,14 +162,16 @@ export const useCustomFields = () => {
   const resolveFields = <T extends CustomFieldDefinition>(
     extras: CustomFieldExtras = {},
     customFields: T[] = [],
-  ): (T & { value: string | number | string[] })[] => {
+  ): ResolvedCustomField<T>[] => {
     const entries = Object.entries(extras || {});
     return customFields?.map((item) => {
       const rawValue = entries.find(([key]) => key === item.name)?.[1];
       return {
         ...item,
+        required: Boolean(item.required),
+        options: item.options ?? [],
         value: getValue({ data_type: item.data_type, value: rawValue }),
-      };
+      } as ResolvedCustomField<T>;
     }) || [];
   };
 

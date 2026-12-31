@@ -157,7 +157,14 @@
             </bk-option>
           </bk-select>
         </bk-form-item>
-        <CustomFields v-if="selectedOption === 'custom'" :extras="infoFormData.customField" :rules="rules" />
+        <CustomField
+          v-if="selectedOption === 'custom' && infoFormData.customField?.[0]"
+          :item="infoFormData.customField[0]"
+          :label="infoFormData.customField[0].display_name"
+          :property="infoFormData.customField[0].name"
+          :disabled="!infoFormData.customField[0].manager_editable"
+          :enable-leave-confirm="false"
+        />
       </bk-form>
     </bk-dialog>
     <!-- 批量续期弹窗 -->
@@ -178,10 +185,11 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 import BatchRenewal from './batch-renewal.vue';
 
-import CustomFields from '@/components/custom-fields/index.vue';
+import CustomField from '@/components/custom-fields/custom-field.vue';
 import DisplayName from '@/components/display-name.vue';
 import LocalDatePicker from '@/components/LocalDatePicker.vue';
 import ResetPasswordDialog from '@/components/ResetPasswordDialog.vue';
+import { type ExtrasCustomFields, useCustomFields } from '@/hooks';
 import { batchAccountExpired, batchCustomField, batchDeleteUser, batchLeader, batchResetPassword, batchUpdateStatus, getOptionalUsers, passwordRule, putBatchUpdate } from '@/http/organizationFiles';
 import { getFields } from '@/http/settingFiles';
 import { TenantsUserItemData } from '@/http/types/organizationFiles';
@@ -198,6 +206,7 @@ const props = defineProps<IProps>();
 const emits = defineEmits(['updateNode', 'addNode', 'deleteNode', 'moveOrg', 'reloadList']);
 
 const organizationStore = useOrganizationStore();
+const { getSubmitValue, resolveFields } = useCustomFields();
 
 /** 当前选中的是否包含非本地数据源 */
 const isSelectedNotLocalSource = computed(() => (
@@ -216,8 +225,14 @@ const batchInfo = ref(false); // 修改用户信息弹窗
 const userInfoVisible = ref(false);
 const selectedOption = ref();
 const passwordTips = ref([]);
-const extrasList = ref();
-const infoFormData = ref({});
+const extrasList = ref<ExtrasCustomFields[]>([]);
+interface InfoFormData {
+  dateTime?: string
+  leader?: string[]
+  customField: ExtrasCustomFields[]
+  [key: string]: unknown
+}
+const infoFormData = ref<InfoFormData>({ customField: [] });
 const leaderList = ref([]);
 const leaderLoading = ref(false);
 /** 本轮弹窗内是否已拉取过 leader 列表（重新打开弹窗时重置） */
@@ -367,7 +382,8 @@ const handleBatchRenewal = () => {
 
 onMounted(async () => {
   const fieldsRes = await getFields();
-  extrasList.value = fieldsRes.data.custom_fields;
+  // 批量修改不绑定具体用户，只根据字段定义初始化空编辑值
+  extrasList.value = resolveFields({}, fieldsRes.data.custom_fields);
   extrasList.value.forEach((item) => {
     userInfoOptions.value.push({
       text: item.display_name,
@@ -414,7 +430,8 @@ const selectOption = (selectedItem) => {
   userInfoVisible.value = false;
   selectedOption.value = selectedItem.type;
   if (selectedItem.type === 'custom') {
-    infoFormData.value.customField = [(extrasList.value.find(option => option.display_name === selectedItem.text))];
+    const field = extrasList.value.find(option => option.display_name === selectedItem.text);
+    infoFormData.value.customField = field ? [field] : [];
   }
   if (selectedItem.type === 'leader') {
     getOptionalLeaderList();
@@ -471,9 +488,10 @@ const confirmBatchInfo = () => {
     }),
     custom: async () => {
       await infoFormRef.value.validate();
-      const {  name = '', value = null } = infoFormData.value.customField.length ? infoFormData.value.customField[0] : {};
+      const customField = infoFormData.value.customField[0];
+      const { name = '' } = customField || {};
       params.field_name = name;
-      params.value = { [name]: value };
+      params.value = { [name]: customField ? getSubmitValue(customField) : '' };
       return batchCustomField(props.dataSourceId, params);
     },
   };
