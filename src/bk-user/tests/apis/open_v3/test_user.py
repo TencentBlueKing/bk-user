@@ -15,11 +15,19 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 import pytest
+from bkuser.apps.data_source.constants import DataSourceTypeEnum
+from bkuser.apps.data_source.models import DataSource, DataSourceUser
 from bkuser.apps.tenant.constants import TenantUserStatus
 from bkuser.apps.tenant.models import TenantDepartment, TenantUser
+from bkuser.biz.virtual_user import VirtualUserHandler
+from bkuser.plugins.constants import DataSourcePluginEnum
+from bkuser.plugins.local.models import LocalDataSourcePluginConfig
 from django.conf import settings
 from django.urls import reverse
 from rest_framework import status
+
+from tests.test_utils.helpers import generate_random_string
+from tests.test_utils.tenant import create_tenant
 
 pytestmark = pytest.mark.django_db
 
@@ -160,6 +168,145 @@ class TestTenantUserLeaderListApi:
 
     def test_with_invalid_user(self, api_client):
         resp = api_client.get(reverse("open_v3.tenant_user.leader.list", kwargs={"id": "a1e5b2f6c3g7d4h8"}))
+        assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+
+@pytest.mark.usefixtures("_init_tenant_users_depts")
+class TestTenantUserVirtualUserListApi:
+    def test_with_owned_virtual_users_and_multiple_statuses(self, api_client, bare_virtual_data_source):
+        zhangsan = TenantUser.objects.get(data_source_user__username="zhangsan")
+        lisi = TenantUser.objects.get(data_source_user__username="lisi")
+
+        v_enabled = VirtualUserHandler.create(bare_virtual_data_source, "v_enabled", "启用机器人")
+        v_disabled = VirtualUserHandler.create(bare_virtual_data_source, "v_disabled", "禁用机器人")
+        v_disabled.status = TenantUserStatus.DISABLED
+        v_disabled.save(update_fields=["status"])
+
+        v_expired = VirtualUserHandler.create(bare_virtual_data_source, "v_expired", "过期机器人")
+        v_expired.status = TenantUserStatus.EXPIRED
+        v_expired.save(update_fields=["status"])
+
+        # 属于其他责任人的虚拟用户，不应出现在结果中
+        v_other = VirtualUserHandler.create(bare_virtual_data_source, "v_other", "其他机器人")
+
+        VirtualUserHandler.add_owners(v_enabled, [zhangsan.id])
+        VirtualUserHandler.add_owners(v_disabled, [zhangsan.id])
+        VirtualUserHandler.add_owners(v_expired, [zhangsan.id])
+        VirtualUserHandler.add_owners(v_other, [lisi.id])
+
+        resp = api_client.get(reverse("open_v3.tenant_user.virtual_user.list", kwargs={"id": zhangsan.id}))
+        assert resp.status_code == status.HTTP_200_OK
+        assert len(resp.data) == 3
+
+        # 按 bk_username (id) 升序排列
+        expected_ids = sorted([v_enabled.id, v_disabled.id, v_expired.id])
+        assert [item["bk_username"] for item in resp.data] == expected_ids
+
+        item_map = {item["bk_username"]: item for item in resp.data}
+        assert item_map[v_enabled.id] == {
+            "bk_username": v_enabled.id,
+            "login_name": "v_enabled",
+            "full_name": "启用机器人",
+            "display_name": "v_enabled(启用机器人)",
+            "status": TenantUserStatus.ENABLED,
+        }
+        assert item_map[v_disabled.id]["status"] == TenantUserStatus.DISABLED
+        assert item_map[v_expired.id]["status"] == TenantUserStatus.EXPIRED
+
+    def test_with_collaborated_real_user(self, api_client, random_tenant, bare_virtual_data_source):
+        # 构造协同来源租户的 REAL 数据源，并将其用户同步到当前租户
+        source_tenant = create_tenant(generate_random_string())
+        collab_ds = DataSource.objects.create(
+            owner_tenant_id=source_tenant.id,
+            type=DataSourceTypeEnum.REAL,
+            name=generate_random_string(),
+            plugin_id=DataSourcePluginEnum.LOCAL,
+            plugin_config=LocalDataSourcePluginConfig(enable_password=False),
+        )
+        collab_ds_user = DataSourceUser.objects.create(
+            data_source=collab_ds,
+            code="collab_user",
+            username="collab_user",
+            full_name="协同用户",
+        )
+        collab_tenant_user = TenantUser.objects.create(
+            id=generate_random_string(),
+            tenant=random_tenant,
+            data_source=collab_ds,
+            data_source_user=collab_ds_user,
+        )
+
+        v_user = VirtualUserHandler.create(bare_virtual_data_source, "v_collab", "协同虚拟账号")
+        VirtualUserHandler.add_owners(v_user, [collab_tenant_user.id])
+
+        resp = api_client.get(reverse("open_v3.tenant_user.virtual_user.list", kwargs={"id": collab_tenant_user.id}))
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data == [
+            {
+                "bk_username": v_user.id,
+                "login_name": "v_collab",
+                "full_name": "协同虚拟账号",
+                "display_name": "v_collab(协同虚拟账号)",
+                "status": TenantUserStatus.ENABLED,
+            }
+        ]
+
+    def test_with_no_owned_virtual_user(self, api_client, bare_virtual_data_source):
+        zhangsan = TenantUser.objects.get(data_source_user__username="zhangsan")
+        resp = api_client.get(reverse("open_v3.tenant_user.virtual_user.list", kwargs={"id": zhangsan.id}))
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data == []
+
+    def test_with_non_existent_user(self, api_client):
+        resp = api_client.get(reverse("open_v3.tenant_user.virtual_user.list", kwargs={"id": "not_exist_user"}))
+        assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+    def test_with_virtual_user_id_returns_404(self, api_client, bare_virtual_data_source):
+        v_user = VirtualUserHandler.create(bare_virtual_data_source, "v_robot", "机器人")
+        resp = api_client.get(reverse("open_v3.tenant_user.virtual_user.list", kwargs={"id": v_user.id}))
+        assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+    def test_with_builtin_management_user_returns_404(self, api_client, random_tenant):
+        builtin_ds = DataSource.objects.get(
+            owner_tenant_id=random_tenant.id, type=DataSourceTypeEnum.BUILTIN_MANAGEMENT
+        )
+        builtin_ds_user = DataSourceUser.objects.create(
+            data_source=builtin_ds,
+            code="admin",
+            username="admin",
+            full_name="admin",
+        )
+        builtin_tenant_user = TenantUser.objects.create(
+            id=generate_random_string(),
+            tenant=random_tenant,
+            data_source=builtin_ds,
+            data_source_user=builtin_ds_user,
+        )
+        resp = api_client.get(reverse("open_v3.tenant_user.virtual_user.list", kwargs={"id": builtin_tenant_user.id}))
+        assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+    def test_with_other_tenant_user_returns_404(self, api_client):
+        other_tenant = create_tenant(generate_random_string())
+        other_ds = DataSource.objects.create(
+            owner_tenant_id=other_tenant.id,
+            type=DataSourceTypeEnum.REAL,
+            name=generate_random_string(),
+            plugin_id=DataSourcePluginEnum.LOCAL,
+            plugin_config=LocalDataSourcePluginConfig(enable_password=False),
+        )
+        other_ds_user = DataSourceUser.objects.create(
+            data_source=other_ds,
+            code="other_user",
+            username="other_user",
+            full_name="跨租户用户",
+        )
+        other_tenant_user = TenantUser.objects.create(
+            id=generate_random_string(),
+            tenant=other_tenant,
+            data_source=other_ds,
+            data_source_user=other_ds_user,
+        )
+        resp = api_client.get(reverse("open_v3.tenant_user.virtual_user.list", kwargs={"id": other_tenant_user.id}))
         assert resp.status_code == status.HTTP_404_NOT_FOUND
 
 
