@@ -16,7 +16,8 @@
 # to the current version of the project delivered to anyone in the future.
 
 import pytest
-from bkuser.apps.data_source.models import DataSourceDepartment, DataSourceUser
+from bkuser.apps.data_source.constants import DataSourceUsernameGenerateRule
+from bkuser.apps.data_source.models import DataSourceDepartment, DataSourceUser, DataSourceUsernameGenerateConfig
 from bkuser.apps.tenant.constants import TenantUserIdRuleEnum
 from bkuser.apps.tenant.models import TenantDepartmentIDRecord, TenantUserIDGenerateConfig, TenantUserIDRecord
 from bkuser.apps.tenant.utils import TenantDeptIDGenerator, TenantUserIDGenerator
@@ -58,6 +59,34 @@ class TestTenantUserIdGenerator:
             data_source=full_local_data_source,
             target_tenant=random_tenant,
             rule=TenantUserIdRuleEnum.USERNAME_WITH_DOMAIN,
+            domain="bk.example.com",
+        )
+        user_id = TenantUserIDGenerator(random_tenant.id, full_local_data_source).gen(zhangsan)
+        assert user_id == "zhangsan@bk.example.com"
+
+    @pytest.mark.parametrize(
+        ("prefix", "suffix", "stored_username"),
+        [
+            ("", "_bk.example", "zhangsan_bk.example"),
+            ("dev_", "_bk.example", "dev_zhangsan_bk.example"),
+            ("", "", "zhangsan"),
+        ],
+    )
+    def test_gen_by_raw_username_and_domain(
+        self, random_tenant, full_local_data_source, zhangsan, prefix, suffix, stored_username
+    ):
+        if prefix or suffix:
+            DataSourceUsernameGenerateConfig.objects.create(
+                data_source=full_local_data_source,
+                rule=DataSourceUsernameGenerateRule.ADD_AFFIX,
+                prefix=prefix,
+                suffix=suffix,
+            )
+        zhangsan.username = stored_username
+        TenantUserIDGenerateConfig.objects.create(
+            data_source=full_local_data_source,
+            target_tenant=random_tenant,
+            rule=TenantUserIdRuleEnum.RAW_USERNAME_WITH_DOMAIN,
             domain="bk.example.com",
         )
         user_id = TenantUserIDGenerator(random_tenant.id, full_local_data_source).gen(zhangsan)

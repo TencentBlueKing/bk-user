@@ -16,9 +16,11 @@
 # to the current version of the project delivered to anyone in the future.
 
 import logging
+from functools import cached_property
 from typing import Dict, Tuple
 
 from bkuser.apps.data_source.models import DataSource, DataSourceDepartment, DataSourceUser
+from bkuser.apps.data_source.transform import UsernameTransformer
 from bkuser.apps.tenant.constants import TenantUserIdRuleEnum
 from bkuser.apps.tenant.models import TenantDepartmentIDRecord, TenantUserIDGenerateConfig, TenantUserIDRecord
 from bkuser.utils.nanoid import generate_nanoid
@@ -68,10 +70,17 @@ class TenantUserIDGenerator:
         if self.cfg.rule == TenantUserIdRuleEnum.USERNAME_WITH_DOMAIN:
             return f"{user.username}@{self.cfg.domain}"
 
+        if self.cfg.rule == TenantUserIdRuleEnum.RAW_USERNAME_WITH_DOMAIN:
+            return f"{self._username_transformer.to_raw(user.username)}@{self.cfg.domain}"
+
         if self.cfg.rule == TenantUserIdRuleEnum.USERNAME:
             return user.username
 
         return self._reuse_or_generate_id(user, self.cfg.rule)
+
+    @cached_property
+    def _username_transformer(self) -> UsernameTransformer:
+        return UsernameTransformer.load(self.data_source.id)
 
     def _reuse_or_generate_id(
         self, user: DataSourceUser, rule: TenantUserIdRuleEnum = TenantUserIdRuleEnum.NANOID

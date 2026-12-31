@@ -15,9 +15,13 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 import pytest
+from bkuser.apps.data_source.constants import DataSourceUsernameGenerateRule
+from bkuser.apps.data_source.models import DataSourceUsernameGenerateConfig
 from bkuser.apps.idp.data_models import DataSourceMatchRule, FieldCompareRule
 from bkuser.apps.idp.models import Idp
-from bkuser.biz.idp import AuthenticationMatcher
+from bkuser.apps.tenant.constants import TenantUserIdRuleEnum
+from bkuser.apps.tenant.models import TenantUserIDGenerateConfig
+from bkuser.biz.idp import AuthenticationMatcher, LocalLoginNameResolver
 from django.db.models import Q
 
 pytestmark = pytest.mark.django_db
@@ -138,3 +142,43 @@ class TestAuthenticationMatcher:
         queryset = self.matcher._convert_one_rule_to_queryset_filter(rule, source_data)
 
         assert queryset == excepted_queryset
+
+
+class TestLocalLoginNameResolver:
+    @pytest.mark.parametrize("username", ["zhangsan", "zhangsan@unknown.corp", "zhangsan@", "@corp"])
+    def test_unmatched_returns_original_input(self, bare_local_data_source, username):
+        data_source_ids = [bare_local_data_source.id]
+        assert LocalLoginNameResolver.resolve(data_source_ids, username) == (data_source_ids, username)
+
+    def test_resolve(self, random_tenant, bare_local_data_source):
+        DataSourceUsernameGenerateConfig.objects.create(
+            data_source=bare_local_data_source, rule=DataSourceUsernameGenerateRule.ADD_AFFIX, suffix="_ldap.corp"
+        )
+        TenantUserIDGenerateConfig.objects.create(
+            data_source=bare_local_data_source,
+            target_tenant=random_tenant,
+            rule=TenantUserIdRuleEnum.RAW_USERNAME_WITH_DOMAIN,
+            domain="ldap.corp",
+        )
+        ds_id = bare_local_data_source.id
+        assert LocalLoginNameResolver.resolve([ds_id], "zhangsan@ldap.corp") == ([ds_id], "zhangsan_ldap.corp")
+
+    def test_ignore_non_v2_rule(self, random_tenant, bare_local_data_source):
+        TenantUserIDGenerateConfig.objects.create(
+            data_source=bare_local_data_source,
+            target_tenant=random_tenant,
+            rule=TenantUserIdRuleEnum.USERNAME_WITH_DOMAIN,
+            domain="corp",
+        )
+        data_source_ids = [bare_local_data_source.id]
+        assert LocalLoginNameResolver.resolve(data_source_ids, "zhangsan@corp") == (data_source_ids, "zhangsan@corp")
+
+    def test_domain_out_of_data_sources(self, random_tenant, bare_local_data_source, bare_local_data_source_b):
+        TenantUserIDGenerateConfig.objects.create(
+            data_source=bare_local_data_source,
+            target_tenant=random_tenant,
+            rule=TenantUserIdRuleEnum.RAW_USERNAME_WITH_DOMAIN,
+            domain="corp",
+        )
+        data_source_ids = [bare_local_data_source_b.id]
+        assert LocalLoginNameResolver.resolve(data_source_ids, "zhangsan@corp") == (data_source_ids, "zhangsan@corp")

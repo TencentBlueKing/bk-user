@@ -199,6 +199,8 @@ class TenantUserIdRuleEnum(StrStructuredEnum):
     UUID4_HEX = EnumField("uuid4_hex", label=_("uuid4 hex"))
     USERNAME = EnumField("username", label=_("用户名"))
     USERNAME_WITH_DOMAIN = EnumField("username@domain", label=_("用户名@域名"))
+    # 用户名为去除数据源用户名前后缀后的原始用户名（兼容 2.x 迁移数据）
+    RAW_USERNAME_WITH_DOMAIN = EnumField("raw_username@domain", label=_("原始用户名@域名"))
 
 
 class UserLookupFieldEnum(StrStructuredEnum):
